@@ -3,6 +3,7 @@
  */
 
 import { useState } from 'react';
+import { getPieceRightClickAction } from '../utils/pieceRightClick';
 import type { PieceType, PlayerColor, BoardSize, PieceTier, PlayerDraft } from '@hyper-fairy-chess/shared';
 import {
   canAddPiece,
@@ -57,6 +58,10 @@ export function DraftUI({
 
   const handlePieceRightClick = (piece: PieceType, e: React.MouseEvent) => {
     e.preventDefault();
+    if (getPieceRightClickAction(getPieceCountInDraft(currentDraft, piece.id), e.shiftKey) === 'remove') {
+      onRemovePiece(piece.id);
+      return;
+    }
     setPieceInfo({ pieceType: piece, x: e.clientX, y: e.clientY });
   };
 
@@ -237,7 +242,7 @@ function TierSection({
               className={`piece-btn ${!canAdd ? 'disabled' : ''}`}
               onClick={() => canAdd && onAddPiece(piece)}
               onContextMenu={(e) => onRightClick(piece, e)}
-              disabled={!canAdd}
+              aria-disabled={!canAdd}
               title={`${piece.name} (${piece.cost} pts)${piece.description ? '\n' + piece.description : ''}`}
             >
               <span className="piece-symbol">{piece.symbol}</span>

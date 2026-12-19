@@ -4,6 +4,7 @@
  */
 
 import { useState, useMemo } from 'react';
+import { getPieceRightClickAction } from '../utils/pieceRightClick';
 import type {
   PieceType,
   PlayerColor,
@@ -121,6 +122,10 @@ export function OnlineDraftUI({
 
   const handlePieceRightClick = (piece: PieceType, e: React.MouseEvent) => {
     e.preventDefault();
+    if (getPieceRightClickAction(getPieceCountInDraft(draft, piece.id), e.shiftKey, isLocked) === 'remove') {
+      handleRemovePiece(piece.id);
+      return;
+    }
     setPieceInfo({ pieceType: piece, x: e.clientX, y: e.clientY });
   };
 
@@ -360,7 +365,7 @@ function TierSection({
               className={`piece-btn ${!canAdd ? 'disabled' : ''}`}
               onClick={() => canAdd && onAddPiece(piece)}
               onContextMenu={(e) => onRightClick(piece, e)}
-              disabled={!canAdd}
+              aria-disabled={!canAdd}
               title={`${piece.name} (${piece.cost} pts)`}
             >
               <span className="piece-symbol">{piece.symbol}</span>

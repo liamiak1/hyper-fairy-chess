@@ -269,7 +269,7 @@
   transition: background 0.15s, border-color 0.15s;
 }
 
-.piece-btn:hover:not(:disabled) {
+.piece-btn:hover:not(.disabled) {
   background: rgba(108, 92, 231, 0.2);
   border-color: #6c5ce7;
 }

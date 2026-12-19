@@ -3,6 +3,7 @@
  */
 
 import { useState } from 'react';
+import { getPieceRightClickAction } from '../utils/pieceRightClick';
 import type { PieceType, PieceTier, BoardSize } from '@hyper-fairy-chess/shared';
 import {
   canAddPiece,
@@ -113,6 +114,10 @@ export function ArmyBuilder({ editingArmy, onClose }: ArmyBuilderProps) {
 
   const handleRightClick = (piece: PieceType, e: React.MouseEvent) => {
     e.preventDefault();
+    if (getPieceRightClickAction(getPieceCountInDraft(draft, piece.id), e.shiftKey) === 'remove') {
+      handleRemove(piece.id);
+      return;
+    }
     setPieceInfo({ pieceType: piece, x: e.clientX, y: e.clientY });
   };
 
@@ -335,7 +340,7 @@ function TierSection({ title, pieces, draft, budget, boardSize, onAddPiece, onRi
               className={`piece-btn ${!canAdd ? 'disabled' : ''}`}
               onClick={() => canAdd && onAddPiece(piece)}
               onContextMenu={(e) => onRightClick(piece, e)}
-              disabled={!canAdd}
+              aria-disabled={!canAdd}
               title={`${piece.name} (${piece.cost} pts)${piece.description ? '\n' + piece.description : ''}`}
             >
               <span className="piece-symbol">{piece.symbol}</span>
