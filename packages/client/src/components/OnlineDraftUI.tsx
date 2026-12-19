@@ -1,39 +1,21 @@
 /**
  * Online Draft UI Component
- * Simultaneous blind draft with timer and reveal
+ * Simultaneous blind draft with timer and reveal. The picking screen itself is
+ * the shared ArmySelector; this adds the timer, opponent status, lock-in, and
+ * the reveal of both armies.
  */
 
-import { useState, useMemo } from 'react';
-import { getPieceRightClickAction } from '../utils/pieceRightClick';
-import type {
-  PieceType,
-  PlayerColor,
-  BoardSize,
-  DraftPick,
-  PlayerDraft,
-} from '@hyper-fairy-chess/shared';
+import { useState } from 'react';
+import type { PlayerColor, BoardSize, DraftPick, PlayerDraft, PieceType } from '@hyper-fairy-chess/shared';
 import {
   createEmptyDraft,
   addPieceToDraft,
   removePieceFromDraft,
-  canAddPiece,
-  getSlotLimits,
-  getPieceCountInDraft,
-  getDraftPieceCount,
-  hasKingReplacer,
-  getAvailablePieces,
   PIECE_BY_ID,
 } from '@hyper-fairy-chess/shared';
-import { PieceInfoPopup } from './PieceInfoPopup';
-import { SavedArmyMenu } from './SavedArmyMenu';
-import { RandomArmyButton } from './RandomArmyButton';
+import { ArmySelector, colorName } from './ArmySelector';
 import './OnlineDraftUI.css';
 
-interface PieceInfoState {
-  pieceType: PieceType;
-  x: number;
-  y: number;
-}
 
 interface OnlineDraftUIProps {
   playerColor: PlayerColor;
@@ -62,22 +44,6 @@ export function OnlineDraftUI({
 }: OnlineDraftUIProps) {
   const [draft, setDraft] = useState<PlayerDraft>(createEmptyDraft());
   const [isLocked, setIsLocked] = useState(false);
-  const [pieceInfo, setPieceInfo] = useState<PieceInfoState | null>(null);
-
-  const slotLimits = getSlotLimits(boardSize);
-  const budgetRemaining = budget - draft.budgetSpent;
-  const totalPieces = getDraftPieceCount(draft);
-
-  const piecesByTier = useMemo(() => {
-    // Use getAvailablePieces() which filters out mandatory pieces like King
-    const available = getAvailablePieces();
-    const sortByCost = (a: PieceType, b: PieceType) => a.cost - b.cost;
-    return {
-      pawn: available.filter((p: PieceType) => p.tier === 'pawn').sort(sortByCost),
-      piece: available.filter((p: PieceType) => p.tier === 'piece').sort(sortByCost),
-      royalty: available.filter((p: PieceType) => p.tier === 'royalty').sort(sortByCost),
-    };
-  }, []);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -121,14 +87,6 @@ export function OnlineDraftUI({
     onRetractDraft();
   };
 
-  const handlePieceRightClick = (piece: PieceType, e: React.MouseEvent) => {
-    e.preventDefault();
-    if (getPieceRightClickAction(getPieceCountInDraft(draft, piece.id), e.shiftKey, isLocked) === 'remove') {
-      handleRemovePiece(piece.id);
-      return;
-    }
-    setPieceInfo({ pieceType: piece, x: e.clientX, y: e.clientY });
-  };
 
   // If draft is revealed, show both armies
   if (draftRevealed && whiteDraft && blackDraft) {
@@ -153,20 +111,23 @@ export function OnlineDraftUI({
   }
 
   return (
-    <div className="online-draft-ui">
-      {/* Header with timer and status */}
-      <div className="draft-header-online">
-        <h2 className={`draft-title ${playerColor}`}>
-          {playerColor === 'white' ? 'White' : 'Black'}'s Draft
-        </h2>
-
+    <ArmySelector
+      title={`${colorName(playerColor)}'s Draft`}
+      playerColor={playerColor}
+      draft={draft}
+      budget={budget}
+      boardSize={boardSize}
+      locked={isLocked}
+      onAdd={handleAddPiece}
+      onRemove={handleRemovePiece}
+      onReplace={(newDraft) => !isLocked && setDraft(newDraft)}
+      headerExtra={
         <div className="draft-status-row">
           {timeRemaining !== null && (
             <div className={`timer ${timeRemaining <= 30 ? 'warning' : ''}`}>
               {formatTime(timeRemaining)}
             </div>
           )}
-
           <div className="opponent-status">
             {opponentReady ? (
               <span className="ready">Opponent locked in</span>
@@ -175,212 +136,25 @@ export function OnlineDraftUI({
             )}
           </div>
         </div>
-
-        <div className="draft-stats">
-          <div className="stat budget-stat">
-            <span className="stat-value">{budgetRemaining}</span>
-            <span className="stat-label">/ {budget} pts</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">{draft.slotsUsed.pawn}</span>
-            <span className="stat-label">/ {slotLimits.pawn} pawns</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">{draft.slotsUsed.piece}</span>
-            <span className="stat-label">/ {slotLimits.piece} pieces</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">{draft.slotsUsed.royalty}</span>
-            <span className="stat-label">/ {slotLimits.royalty} royalty</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Armies: save current draft or load a saved army */}
-      {!isLocked && (
-        <div className="preset-controls">
-          <SavedArmyMenu
-            budget={budget}
-            boardSize={boardSize}
-            disabled={isLocked}
-            currentDraft={draft}
-            onLoad={(newDraft) => setDraft(newDraft)}
-          />
-          <RandomArmyButton budget={budget} boardSize={boardSize} disabled={isLocked} onGenerate={setDraft} />
-        </div>
-      )}
-
-      <div className="draft-content">
-        {/* Available pieces */}
-        <div className="available-pieces">
-          <h3>Available Pieces</h3>
-
-          {piecesByTier.pawn.length > 0 && (
-            <TierSection
-              title="Pawns"
-              pieces={piecesByTier.pawn}
-              draft={draft}
-              budget={budget}
-              boardSize={boardSize}
-              isLocked={isLocked}
-              onAddPiece={handleAddPiece}
-              onRightClick={handlePieceRightClick}
-            />
-          )}
-
-          {piecesByTier.piece.length > 0 && (
-            <TierSection
-              title="Pieces"
-              pieces={piecesByTier.piece}
-              draft={draft}
-              budget={budget}
-              boardSize={boardSize}
-              isLocked={isLocked}
-              onAddPiece={handleAddPiece}
-              onRightClick={handlePieceRightClick}
-            />
-          )}
-
-          {piecesByTier.royalty.length > 0 && (
-            <TierSection
-              title="Royalty"
-              pieces={piecesByTier.royalty}
-              draft={draft}
-              budget={budget}
-              boardSize={boardSize}
-              isLocked={isLocked}
-              onAddPiece={handleAddPiece}
-              onRightClick={handlePieceRightClick}
-            />
-          )}
-        </div>
-
-        {/* Your army */}
-        <div className="your-army">
-          <h3>Your Army ({totalPieces} pieces)</h3>
-          <div className="army-list">
-            {!hasKingReplacer(draft) && (
-              <div className="army-piece mandatory">
-                <span className="piece-symbol">{PIECE_BY_ID['king']?.symbol || '♔'}</span>
-                <span className="piece-name">King</span>
-                <span className="piece-info">(free)</span>
-              </div>
-            )}
-
-            {draft.selections.map((selection) => {
-              const pieceType = PIECE_BY_ID[selection.pieceTypeId];
-              if (!pieceType) return null;
-
-              return (
-                <div key={selection.pieceTypeId} className="army-piece">
-                  <span className="piece-symbol">{pieceType.symbol}</span>
-                  <span className="piece-name">
-                    {pieceType.name}
-                    {selection.count > 1 && ` x${selection.count}`}
-                  </span>
-                  <span className="piece-cost">
-                    {pieceType.cost * selection.count} pts
-                  </span>
-                  {!isLocked && (
-                    <button
-                      className="remove-btn"
-                      onClick={() => handleRemovePiece(selection.pieceTypeId)}
-                      title="Remove one"
-                    >
-                      −
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-
-            {draft.selections.length === 0 && (
-              <div className="army-empty">
-                Add pieces from the left panel
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Footer with lock in / unlock buttons */}
-      <div className="draft-footer">
-        <button
-          className={`lock-in-btn ${isLocked ? 'locked' : ''}`}
-          onClick={handleLockIn}
-          disabled={isLocked}
-        >
-          {isLocked ? 'Draft Locked In ✓' : 'Lock In Draft'}
-        </button>
-        {canUnlock && (
-          <button className="unlock-draft-btn" onClick={handleUnlock}>
-            Unlock Draft
-          </button>
-        )}
-      </div>
-
-      {pieceInfo && (
-        <PieceInfoPopup
-          pieceType={pieceInfo.pieceType}
-          color={playerColor}
-          x={pieceInfo.x}
-          y={pieceInfo.y}
-          onClose={() => setPieceInfo(null)}
-        />
-      )}
-    </div>
-  );
-}
-
-interface TierSectionProps {
-  title: string;
-  pieces: PieceType[];
-  draft: PlayerDraft;
-  budget: number;
-  boardSize: BoardSize;
-  isLocked: boolean;
-  onAddPiece: (pieceType: PieceType) => void;
-  onRightClick: (piece: PieceType, e: React.MouseEvent) => void;
-}
-
-function TierSection({
-  title,
-  pieces,
-  draft,
-  budget,
-  boardSize,
-  isLocked,
-  onAddPiece,
-  onRightClick,
-}: TierSectionProps) {
-  return (
-    <div className="tier-section">
-      <h4>{title}</h4>
-      <div className="piece-list">
-        {pieces.map((piece) => {
-          const canAdd = !isLocked && canAddPiece(draft, piece, budget, boardSize);
-          const countInDraft = getPieceCountInDraft(draft, piece.id);
-
-          return (
-            <button
-              key={piece.id}
-              className={`piece-btn ${!canAdd ? 'disabled' : ''}`}
-              onClick={() => canAdd && onAddPiece(piece)}
-              onContextMenu={(e) => onRightClick(piece, e)}
-              aria-disabled={!canAdd}
-              title={`${piece.name} (${piece.cost} pts)`}
-            >
-              <span className="piece-symbol">{piece.symbol}</span>
-              <span className="piece-name">{piece.name}</span>
-              <span className="piece-cost">{piece.cost}</span>
-              {countInDraft > 0 && (
-                <span className="piece-count">x{countInDraft}</span>
-              )}
+      }
+      actions={
+        <>
+          {canUnlock && (
+            <button type="button" className="as-btn as-btn-secondary" onClick={handleUnlock}>
+              Unlock Draft
             </button>
-          );
-        })}
-      </div>
-    </div>
+          )}
+          <button
+            type="button"
+            className={`as-btn as-btn-primary ${isLocked ? 'locked' : ''}`}
+            onClick={handleLockIn}
+            disabled={isLocked}
+          >
+            {isLocked ? 'Draft Locked In ✓' : 'Lock In Draft'}
+          </button>
+        </>
+      }
+    />
   );
 }
 

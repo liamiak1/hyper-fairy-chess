@@ -1,0 +1,362 @@
+/* Army selection screen, shared by every mode. Everything is scoped under
+   .army-selector so it can't collide with other screens' global classes. */
+
+.army-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  color: #e2e8f0;
+}
+
+/* Fills the viewport, panels scroll inside it (drafts). The negative margin
+   cancels the 20px padding .app puts around every screen. */
+.army-selector.as-page {
+  height: 100vh;
+  margin: -20px auto;
+  padding: 0 24px;
+}
+
+/* Sits inside a scrolling page (Army Builder) */
+.army-selector.as-embedded .as-content {
+  height: 62vh;
+  min-height: 360px;
+}
+
+/* Header */
+.army-selector .as-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  background: #1a202c;
+  padding: 10px 16px;
+  border-radius: 0 0 10px 10px;
+}
+
+.army-selector.as-embedded .as-header {
+  border-radius: 10px;
+}
+
+.army-selector .as-title {
+  font-size: 1.3rem;
+  margin: 0;
+}
+
+.army-selector .as-title.white { color: #f0f0f0; }
+.army-selector .as-title.black { color: #a0aec0; }
+.army-selector .as-title.red   { color: #e2685c; }
+.army-selector .as-title.blue  { color: #63a4ff; }
+
+.army-selector .as-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.army-selector .as-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.army-selector .as-stat-value {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #68d391;
+}
+
+.army-selector .as-stat-value.budget { color: #63b3ed; }
+.army-selector .as-stat-value.over   { color: #fc8181; }
+
+.army-selector .as-stat-label {
+  font-size: 0.85rem;
+  color: #a0aec0;
+}
+
+.army-selector .as-header-extra {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+/* Two panels: palette and army list */
+.army-selector .as-content {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 20px;
+  flex: 1;
+  min-height: 0;
+}
+
+.army-selector .as-panel {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 16px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.army-selector .as-army {
+  display: flex;
+  flex-direction: column;
+}
+
+.army-selector .as-panel h3 {
+  margin: 0 0 16px 0;
+  color: #e2e8f0;
+  font-size: 1.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding-bottom: 8px;
+}
+
+.army-selector .as-hint {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: #718096;
+}
+
+.army-selector .as-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.army-selector .as-tier h4 {
+  margin: 0 0 8px 0;
+  font-size: 0.85rem;
+  color: #a0aec0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.army-selector .as-tier-royalty h4 { color: #f6c453; }
+
+.army-selector .as-piece-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 56px);
+  gap: 3px;
+}
+
+.army-selector .as-piece-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 2px;
+  min-height: 36px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  position: relative;
+}
+
+.army-selector .as-piece-btn:hover:not(.disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.army-selector .as-piece-btn.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.army-selector .as-piece-symbol {
+  font-size: 1.1rem;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.army-selector .as-piece-cost {
+  color: #63b3ed;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.army-selector .as-piece-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #4a7c59;
+  color: white;
+  padding: 1px 5px;
+  border-radius: 8px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  min-width: 16px;
+}
+
+/* Army list */
+.army-selector .as-army-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.army-selector .as-army-piece {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.army-selector .as-army-piece.mandatory {
+  background: rgba(74, 124, 89, 0.2);
+  border-color: rgba(74, 124, 89, 0.3);
+}
+
+.army-selector .as-army-piece .as-piece-symbol {
+  font-size: 1.2rem;
+  min-width: 24px;
+  text-align: center;
+}
+
+.army-selector .as-army-name {
+  font-size: 0.9rem;
+  flex: 1;
+}
+
+.army-selector .as-army-free {
+  color: #68d391;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.army-selector .as-army-cost {
+  color: #63b3ed;
+  font-size: 0.9rem;
+}
+
+.army-selector .as-remove-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(197, 48, 48, 0.3);
+  color: #fc8181;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.army-selector .as-remove-btn:hover { background: rgba(197, 48, 48, 0.5); }
+
+.army-selector .as-army-empty {
+  color: #718096;
+  font-style: italic;
+  padding: 20px;
+  text-align: center;
+}
+
+/* Footer: tools on the left, the screen's own buttons on the right */
+.army-selector .as-footer {
+  background: #1a202c;
+  padding: 10px 16px;
+  border-radius: 10px 10px 0 0;
+}
+
+/* The footer is at the bottom of the screen, so the Armies menu opens upward */
+.army-selector .as-footer .saved-army-dropdown {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.army-selector.as-embedded .as-footer {
+  border-radius: 10px;
+}
+
+.army-selector .as-footer-message {
+  text-align: center;
+  color: #fc8181;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+
+.army-selector .as-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.army-selector .as-footer-tools,
+.army-selector .as-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Buttons screens put in the footer actions */
+.army-selector .as-btn {
+  padding: 10px 28px;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.army-selector .as-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.army-selector .as-btn-primary {
+  background: #4a7c59;
+  color: white;
+}
+
+.army-selector .as-btn-primary:hover:not(:disabled) {
+  background: #5a8c69;
+  transform: translateY(-1px);
+}
+
+.army-selector .as-btn-primary.locked {
+  background: #2f5c3d;
+}
+
+.army-selector .as-btn-secondary {
+  background: transparent;
+  border-color: #555;
+  color: #bbb;
+}
+
+.army-selector .as-btn-secondary:hover:not(:disabled) {
+  border-color: #888;
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .army-selector .as-content {
+    grid-template-columns: 1fr;
+  }
+
+  .army-selector.as-page {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .army-selector .as-army {
+    max-height: 240px;
+  }
+}

@@ -3,15 +3,8 @@
  */
 
 import { useState } from 'react';
-import { getPieceRightClickAction } from '../utils/pieceRightClick';
-import type { PieceType, PieceTier, BoardSize } from '@hyper-fairy-chess/shared';
+import type { BoardSize } from '@hyper-fairy-chess/shared';
 import {
-  canAddPiece,
-  getSlotLimits,
-  getPieceCountInDraft,
-  getDraftPieceCount,
-  hasKingReplacer,
-  getAvailablePieces,
   createEmptyDraft,
   addPieceToDraft,
   removePieceFromDraft,
@@ -21,10 +14,10 @@ import {
   BUDGET_STEP,
   getMaxBudget,
   type PlayerDraft,
+  type PieceType,
 } from '@hyper-fairy-chess/shared';
-import { PieceInfoPopup } from './PieceInfoPopup';
 import { useAuth } from '../context/AuthContext';
-import { RandomArmyButton } from './RandomArmyButton';
+import { ArmySelector } from './ArmySelector';
 import { createArmy, updateArmy, type SavedArmy, type ArmyPiece } from '../api/armies';
 import './ArmyBuilder.css';
 
@@ -33,11 +26,6 @@ interface ArmyBuilderProps {
   onClose: () => void;
 }
 
-interface PieceInfoState {
-  pieceType: PieceType;
-  x: number;
-  y: number;
-}
 
 function draftFromArmyPieces(pieces: ArmyPiece[]): PlayerDraft {
   let draft = createEmptyDraft();
@@ -62,14 +50,10 @@ export function ArmyBuilder({ editingArmy, onClose }: ArmyBuilderProps) {
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pieceInfo, setPieceInfo] = useState<PieceInfoState | null>(null);
 
-  const availablePieces = getAvailablePieces();
-  const slotLimits = getSlotLimits(boardSize);
-  const budgetRemaining = budget - draft.budgetSpent;
-  const totalPieces = getDraftPieceCount(draft);
+  const overBudget = draft.budgetSpent > budget;
 
-  const piecesByTier = groupByTier(availablePieces);
+
 
   const handleAdd = (pieceType: PieceType) => {
     setDraft((d) => addPieceToDraft(d, pieceType));
@@ -113,14 +97,6 @@ export function ArmyBuilder({ editingArmy, onClose }: ArmyBuilderProps) {
     }
   };
 
-  const handleRightClick = (piece: PieceType, e: React.MouseEvent) => {
-    e.preventDefault();
-    if (getPieceRightClickAction(getPieceCountInDraft(draft, piece.id), e.shiftKey) === 'remove') {
-      handleRemove(piece.id);
-      return;
-    }
-    setPieceInfo({ pieceType: piece, x: e.clientX, y: e.clientY });
-  };
 
   return (
     <div className="army-builder">
@@ -190,179 +166,33 @@ export function ArmyBuilder({ editingArmy, onClose }: ArmyBuilderProps) {
           </div>
         </div>
 
-        <div className="builder-stats">
-          <div className="stat budget-stat">
-            <span className={budgetRemaining < 0 ? 'over-budget' : ''}>{budgetRemaining}</span>
-            <span className="stat-label">/ {budget} pts remaining</span>
-          </div>
-          <div className="stat">
-            <span>{draft.slotsUsed.pawn}</span>
-            <span className="stat-label">/ {slotLimits.pawn} pawn slots</span>
-          </div>
-          <div className="stat">
-            <span>{draft.slotsUsed.piece}</span>
-            <span className="stat-label">/ {slotLimits.piece} piece slots</span>
-          </div>
-          <div className="stat">
-            <span>{draft.slotsUsed.royalty}</span>
-            <span className="stat-label">/ {slotLimits.royalty} royalty slots</span>
-          </div>
-        </div>
-
-        <div className="builder-content">
-          <div className="available-pieces">
-            <h3>Available Pieces <span className="hint">(right-click for info)</span></h3>
-            <div className="tier-container">
-              {piecesByTier.pawn.length > 0 && (
-                <TierSection
-                  title="Pawns"
-                  pieces={piecesByTier.pawn}
-                  draft={draft}
-                  budget={budget}
-                  boardSize={boardSize}
-                  onAddPiece={handleAdd}
-                  onRightClick={handleRightClick}
-                />
-              )}
-              {piecesByTier.piece.length > 0 && (
-                <TierSection
-                  title="Pieces"
-                  pieces={piecesByTier.piece}
-                  draft={draft}
-                  budget={budget}
-                  boardSize={boardSize}
-                  onAddPiece={handleAdd}
-                  onRightClick={handleRightClick}
-                />
-              )}
-              {piecesByTier.royalty.length > 0 && (
-                <TierSection
-                  title="Royalty"
-                  pieces={piecesByTier.royalty}
-                  draft={draft}
-                  budget={budget}
-                  boardSize={boardSize}
-                  onAddPiece={handleAdd}
-                  onRightClick={handleRightClick}
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="your-army">
-            <h3>Your Army ({totalPieces} pieces)</h3>
-            <div className="army-list">
-              {!hasKingReplacer(draft) && (
-                <div className="army-piece mandatory">
-                  <span className="piece-symbol">{PIECE_BY_ID['king']?.symbol || '♔'}</span>
-                  <span className="piece-name">King</span>
-                  <span className="piece-cost">(free)</span>
-                </div>
-              )}
-              {draft.selections.map((selection) => {
-                const pieceType = PIECE_BY_ID[selection.pieceTypeId];
-                if (!pieceType) return null;
-                return (
-                  <div key={selection.pieceTypeId} className="army-piece">
-                    <span className="piece-symbol">{pieceType.symbol}</span>
-                    <span className="piece-name">
-                      {pieceType.name}
-                      {selection.count > 1 && ` x${selection.count}`}
-                    </span>
-                    <span className="piece-cost">{pieceType.cost * selection.count} pts</span>
-                    <button
-                      className="remove-btn"
-                      onClick={() => handleRemove(selection.pieceTypeId)}
-                      title="Remove one"
-                    >
-                      −
-                    </button>
-                  </div>
-                );
-              })}
-              {draft.selections.length === 0 && (
-                <div className="army-empty">Add pieces from the left panel</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="builder-footer">
-          {error && <p className="save-error">{error}</p>}
-          <div className="footer-actions">
-            <RandomArmyButton budget={budget} boardSize={boardSize} onGenerate={setDraft} />
-            <button className="cancel-btn-lg" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className="save-btn"
-              onClick={handleSave}
-              disabled={saving || budgetRemaining < 0}
-            >
-              {saving ? 'Saving...' : editingArmy ? 'Save Changes' : 'Save Army'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {pieceInfo && (
-        <PieceInfoPopup
-          pieceType={pieceInfo.pieceType}
-          color="white"
-          x={pieceInfo.x}
-          y={pieceInfo.y}
-          onClose={() => setPieceInfo(null)}
+        <ArmySelector
+          title="Army"
+          layout="embedded"
+          draft={draft}
+          budget={budget}
+          boardSize={boardSize}
+          onAdd={handleAdd}
+          onRemove={handleRemove}
+          onReplace={setDraft}
+          footerMessage={error}
+          actions={
+            <>
+              <button type="button" className="as-btn as-btn-secondary" onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="as-btn as-btn-primary"
+                onClick={handleSave}
+                disabled={saving || overBudget}
+              >
+                {saving ? 'Saving...' : editingArmy ? 'Save Changes' : 'Save Army'}
+              </button>
+            </>
+          }
         />
-      )}
-    </div>
-  );
-}
-
-interface TierSectionProps {
-  title: string;
-  pieces: PieceType[];
-  draft: PlayerDraft;
-  budget: number;
-  boardSize: BoardSize;
-  onAddPiece: (pieceType: PieceType) => void;
-  onRightClick: (piece: PieceType, e: React.MouseEvent) => void;
-}
-
-function TierSection({ title, pieces, draft, budget, boardSize, onAddPiece, onRightClick }: TierSectionProps) {
-  return (
-    <div className={`tier-section tier-${title.toLowerCase()}`}>
-      <h4>{title}</h4>
-      <div className="piece-list">
-        {pieces.map((piece) => {
-          const canAdd = canAddPiece(draft, piece, budget, boardSize);
-          const countInDraft = getPieceCountInDraft(draft, piece.id);
-          return (
-            <button
-              key={piece.id}
-              className={`piece-btn ${!canAdd ? 'disabled' : ''}`}
-              onClick={() => canAdd && onAddPiece(piece)}
-              onContextMenu={(e) => onRightClick(piece, e)}
-              aria-disabled={!canAdd}
-              title={`${piece.name} (${piece.cost} pts)${piece.description ? '\n' + piece.description : ''}`}
-            >
-              <span className="piece-symbol">{piece.symbol}</span>
-              <span className="piece-name">{piece.name}</span>
-              <span className="piece-cost">{piece.cost}</span>
-              {countInDraft > 0 && <span className="piece-count">x{countInDraft}</span>}
-            </button>
-          );
-        })}
       </div>
     </div>
   );
-}
-
-function groupByTier(pieces: PieceType[]): Record<PieceTier, PieceType[]> {
-  const sortByCost = (a: PieceType, b: PieceType) => a.cost - b.cost;
-  return {
-    pawn: pieces.filter((p) => p.tier === 'pawn').sort(sortByCost),
-    piece: pieces.filter((p) => p.tier === 'piece').sort(sortByCost),
-    royalty: pieces.filter((p) => p.tier === 'royalty').sort(sortByCost),
-    other: pieces.filter((p) => p.tier === 'other').sort(sortByCost),
-  };
 }
