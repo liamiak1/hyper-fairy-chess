@@ -13,6 +13,7 @@ import {
   createPiecesFromDraft,
   resetDraftPieceIdCounter,
   MAX_PIECE_COUNTS,
+  generateRandomDraft,
 } from './draft';
 import { PIECE_BY_ID } from '../pieces/pieceDefinitions';
 import type { PieceType, BoardSize } from '../types';
@@ -363,5 +364,59 @@ describe('Draft Logic', () => {
 
       expect(uniqueIds.size).toBe(ids.length);
     });
+  });
+});
+
+describe('generateRandomDraft', () => {
+  // Small deterministic PRNG so the tests are repeatable.
+  function seeded(seed: number): () => number {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 2 ** 32;
+    };
+  }
+
+  const boards: BoardSize[] = ['8x8', '10x8', '10x10'];
+
+  it('always produces a valid draft within budget and slot limits', () => {
+    for (const boardSize of boards) {
+      for (const budget of [260, 405, 600, 900]) {
+        for (let seed = 1; seed <= 10; seed++) {
+          const draft = generateRandomDraft(getAvailablePieces(), budget, boardSize, seeded(seed));
+          const v = validateDraft(draft, budget, boardSize);
+          expect(v.errors, `${boardSize} ${budget} seed ${seed}`).toEqual([]);
+          expect(draft.budgetSpent).toBeLessThanOrEqual(budget);
+        }
+      }
+    }
+  });
+
+  it('gets close to the budget', () => {
+    for (const budget of [260, 405, 600]) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const draft = generateRandomDraft(getAvailablePieces(), budget, '8x8', seeded(seed));
+        // The cheapest pieces cost a handful of points, so near-full is achievable.
+        expect(budget - draft.budgetSpent, `${budget} seed ${seed}`).toBeLessThanOrEqual(10);
+      }
+    }
+  });
+
+  it('respects per-type limits and allows at most one king replacer', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const draft = generateRandomDraft(getAvailablePieces(), 900, '8x8', seeded(seed));
+      const replacers = draft.selections.filter((s) => PIECE_BY_ID[s.pieceTypeId]?.replacesKing);
+      expect(replacers.reduce((n, s) => n + s.count, 0)).toBeLessThanOrEqual(1);
+      for (const s of draft.selections) {
+        const max = MAX_PIECE_COUNTS[s.pieceTypeId];
+        if (max !== undefined) expect(s.count).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+
+  it('gives different armies for different random sources', () => {
+    const a = generateRandomDraft(getAvailablePieces(), 600, '8x8', seeded(1));
+    const b = generateRandomDraft(getAvailablePieces(), 600, '8x8', seeded(2));
+    expect(JSON.stringify(a.selections)).not.toEqual(JSON.stringify(b.selections));
   });
 });

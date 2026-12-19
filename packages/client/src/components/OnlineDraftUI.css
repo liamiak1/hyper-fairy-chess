@@ -96,6 +96,9 @@
 
 /* Preset Controls */
 .preset-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 12px 24px;
   background: #1e1e38;
   border-bottom: 1px solid #3a3a5c;

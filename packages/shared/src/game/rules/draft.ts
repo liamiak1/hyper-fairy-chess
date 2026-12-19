@@ -309,6 +309,44 @@ export function removePieceFromDraft(
 // Draft Validation
 // =============================================================================
 
+/**
+ * Build a random army that tries to spend the whole budget.
+ *
+ * Each attempt starts from an empty draft (just the King) and keeps adding a
+ * piece chosen at random from those that are still allowed — affordable, a
+ * free slot in its tier, under its per-type limit, at most one king-replacer —
+ * until nothing more fits. Several attempts are made and the one that spends
+ * the most points is kept, stopping early if one spends the budget exactly.
+ *
+ * @param available pieces that may be drafted (e.g. getAvailablePieces())
+ * @param rng random source in [0, 1), injectable for tests
+ */
+export function generateRandomDraft(
+  available: PieceType[],
+  budget: number,
+  boardSize: BoardSize,
+  rng: () => number = Math.random,
+  attempts = 40
+): PlayerDraft {
+  let best: PlayerDraft | null = null;
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    let draft = createEmptyDraft();
+    // Slot limits bound the loop; the guard is only a safety net.
+    for (let guard = 0; guard < 500; guard++) {
+      const options = available.filter((p) => canAddPiece(draft, p, budget, boardSize));
+      if (options.length === 0) break;
+      const pick = options[Math.min(options.length - 1, Math.floor(rng() * options.length))];
+      draft = addPieceToDraft(draft, pick);
+    }
+
+    if (!best || draft.budgetSpent > best.budgetSpent) best = draft;
+    if (best.budgetSpent === budget) break;
+  }
+
+  return best ?? createEmptyDraft();
+}
+
 export interface DraftValidation {
   valid: boolean;
   errors: string[];

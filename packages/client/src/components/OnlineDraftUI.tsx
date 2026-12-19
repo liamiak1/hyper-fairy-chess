@@ -26,6 +26,7 @@ import {
 } from '@hyper-fairy-chess/shared';
 import { PieceInfoPopup } from './PieceInfoPopup';
 import { SavedArmyMenu } from './SavedArmyMenu';
+import { RandomArmyButton } from './RandomArmyButton';
 import './OnlineDraftUI.css';
 
 interface PieceInfoState {
@@ -205,6 +206,7 @@ export function OnlineDraftUI({
             currentDraft={draft}
             onLoad={(newDraft) => setDraft(newDraft)}
           />
+          <RandomArmyButton budget={budget} boardSize={boardSize} disabled={isLocked} onGenerate={setDraft} />
         </div>
       )}
 

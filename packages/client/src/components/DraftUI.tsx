@@ -15,6 +15,7 @@ import {
 } from '@hyper-fairy-chess/shared';
 import { PieceInfoPopup } from './PieceInfoPopup';
 import { SavedArmyMenu } from './SavedArmyMenu';
+import { RandomArmyButton } from './RandomArmyButton';
 import type { PlayerDraft as PlayerDraftType } from '@hyper-fairy-chess/shared';
 import './DraftUI.css';
 
@@ -187,6 +188,7 @@ export function DraftUI({
           currentDraft={currentDraft}
           onLoad={onLoadArmy}
         />
+        <RandomArmyButton budget={budget} boardSize={boardSize} onGenerate={onLoadArmy} />
         <button
           className="confirm-btn"
           onClick={onConfirmDraft}

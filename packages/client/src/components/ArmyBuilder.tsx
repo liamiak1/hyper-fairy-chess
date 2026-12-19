@@ -24,6 +24,7 @@ import {
 } from '@hyper-fairy-chess/shared';
 import { PieceInfoPopup } from './PieceInfoPopup';
 import { useAuth } from '../context/AuthContext';
+import { RandomArmyButton } from './RandomArmyButton';
 import { createArmy, updateArmy, type SavedArmy, type ArmyPiece } from '../api/armies';
 import './ArmyBuilder.css';
 
@@ -289,6 +290,7 @@ export function ArmyBuilder({ editingArmy, onClose }: ArmyBuilderProps) {
         <div className="builder-footer">
           {error && <p className="save-error">{error}</p>}
           <div className="footer-actions">
+            <RandomArmyButton budget={budget} boardSize={boardSize} onGenerate={setDraft} />
             <button className="cancel-btn-lg" onClick={onClose}>
               Cancel
             </button>
