@@ -159,6 +159,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
           isGameOver={isGameOver}
           resultDescription={resultDescription}
           moveCount={gameState.moveHistory.length}
+          playerCount={gameState.boardSize === '3player' ? 3 : gameState.boardSize === '4player' ? 4 : 2}
         />
       )}
 

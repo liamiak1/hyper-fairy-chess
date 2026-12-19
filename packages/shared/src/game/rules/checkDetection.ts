@@ -20,8 +20,10 @@ import {
   stepPosition,
   stepPositionFrom,
   geometryOf,
+  expandLeapOffset,
+  leapDestination,
 } from '../board/boardUtils';
-import { getAttackedSquares, generatePseudoLegalMoves } from '../board/moveGeneration';
+import { getAttackedSquares, generatePseudoLegalMoves, diagonalTwoStepSquares } from '../board/moveGeneration';
 import { updateFrozenStates } from './freeze';
 
 // =============================================================================
@@ -311,7 +313,7 @@ function canChameleonThreaten(
 
   // Leaps
   for (const leap of targetType.movement.leaps) {
-    if (canReachByLeap(chameleon.position, targetPos, leap, geometryOf(board))) {
+    if (canReachByLeap(board, chameleon.position, targetPos, leap)) {
       return true;
     }
   }
@@ -358,6 +360,13 @@ function canChameleonReachWithSpecial(
       const pawnDir = targetPiece.owner === 'white' ? 1 : -1;
       // Chameleon must be on a square the pawn could capture (diagonal forward from pawn's perspective)
       return Math.abs(dx) === 1 && dy === pawnDir;
+    }
+
+    case 'inquisitor-diagonal': {
+      // 1-2 squares diagonally, no jumping
+      return diagonalTwoStepSquares(board, chameleon.position).some(
+        (sq) => sq.file === targetPos.file && sq.rank === targetPos.rank
+      );
     }
 
     case 'herald-orthogonal': {
@@ -468,28 +477,18 @@ function canReachBySlide(
  * Check if position A can reach position B by leap
  */
 function canReachByLeap(
+  board: BoardState,
   from: Position,
   to: Position,
-  leap: { dx: number; dy: number; symmetric: boolean },
-  _dimensions: { files: number; ranks: number }
+  leap: { dx: number; dy: number; symmetric: boolean }
 ): boolean {
-  const dx = fileToIndex(to.file) - fileToIndex(from.file);
-  const dy = to.rank - from.rank;
-
-  // Check all symmetric variations of the leap
-  const offsets: { dx: number; dy: number }[] = [];
-  offsets.push({ dx: leap.dx, dy: leap.dy });
-  if (leap.symmetric) {
-    offsets.push({ dx: -leap.dx, dy: leap.dy });
-    offsets.push({ dx: leap.dx, dy: -leap.dy });
-    offsets.push({ dx: -leap.dx, dy: -leap.dy });
-    offsets.push({ dx: leap.dy, dy: leap.dx });
-    offsets.push({ dx: -leap.dy, dy: leap.dx });
-    offsets.push({ dx: leap.dy, dy: -leap.dx });
-    offsets.push({ dx: -leap.dy, dy: -leap.dx });
+  // Walk the leap on the real topology (so it works across the 3-player fold),
+  // and respect Fools, which cannot be jumped over.
+  for (const offset of expandLeapOffset(leap)) {
+    const target = leapDestination(board, from, offset.dx, offset.dy);
+    if (target && target.file === to.file && target.rank === to.rank) return true;
   }
-
-  return offsets.some((o) => o.dx === dx && o.dy === dy);
+  return false;
 }
 
 /**

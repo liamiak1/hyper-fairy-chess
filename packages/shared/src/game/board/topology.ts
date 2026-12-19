@@ -60,6 +60,90 @@ export interface BoardTopology {
    * are jumped over, not visited.
    */
   offset(pos: Position, dx: number, dy: number): Position | null;
+
+  /**
+   * The routes a leap can be thought of as taking, for deciding whether it is
+   * blocked (only a Fool blocks a leap). A straight or diagonal leap has one
+   * route; a knight-like leap has two — diagonal first then straight, and
+   * straight first then diagonal — and is blocked only if both are. The first
+   * route always ends at offset(pos, dx, dy).
+   */
+  leapRoutes(pos: Position, dx: number, dy: number): LeapRoute[];
+}
+
+/** One way of travelling a leap: where it lands, and the squares it passes over. */
+export interface LeapRoute {
+  to: Position;
+  passed: Position[];
+}
+
+/**
+ * Walk a leap one square at a time and record the squares passed over.
+ *
+ * diagonalFirst: move diagonally while both components have distance left,
+ * then straight. Otherwise: move straight along the longer axis until the two
+ * remaining distances are equal, then diagonally. Crossing a fold flips the
+ * whole frame, including the component not being stepped this time.
+ */
+function walkLeap(
+  topology: BoardTopology,
+  pos: Position,
+  dx: number,
+  dy: number,
+  diagonalFirst: boolean
+): LeapRoute | null {
+  let current = pos;
+  let dirX = Math.sign(dx);
+  let dirY = Math.sign(dy);
+  let remainingX = Math.abs(dx);
+  let remainingY = Math.abs(dy);
+  const passed: Position[] = [];
+
+  while (remainingX > 0 || remainingY > 0) {
+    let stepX: number;
+    let stepY: number;
+    if (diagonalFirst) {
+      stepX = remainingX > 0 ? dirX : 0;
+      stepY = remainingY > 0 ? dirY : 0;
+    } else if (remainingX > remainingY) {
+      stepX = dirX;
+      stepY = 0;
+    } else if (remainingY > remainingX) {
+      stepX = 0;
+      stepY = dirY;
+    } else {
+      stepX = dirX;
+      stepY = dirY;
+    }
+
+    const next = topology.step(current, stepX, stepY);
+    if (!next) return null;
+
+    if (stepX !== 0) remainingX--;
+    if (stepY !== 0) remainingY--;
+    current = next.pos;
+    if (next.crossed) {
+      dirX = -dirX;
+      dirY = -dirY;
+    }
+    if (remainingX > 0 || remainingY > 0) passed.push(current);
+  }
+
+  return { to: current, passed };
+}
+
+function leapRoutesVia(
+  topology: BoardTopology,
+  pos: Position,
+  dx: number,
+  dy: number
+): LeapRoute[] {
+  const first = walkLeap(topology, pos, dx, dy, true);
+  if (!first) return [];
+  const oblique = dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy);
+  if (!oblique) return [first];
+  const second = walkLeap(topology, pos, dx, dy, false);
+  return second ? [first, second] : [first];
 }
 
 // =============================================================================
@@ -106,6 +190,21 @@ export class RectangularTopology implements BoardTopology {
   step(pos: Position, dx: number, dy: number): Step | null {
     const next = this.offset(pos, dx, dy);
     return next ? { pos: next, dx, dy } : null;
+  }
+
+  leapRoutes(pos: Position, dx: number, dy: number): LeapRoute[] {
+    // The destination is plain arithmetic (a leap may pass over a voided
+    // corner of the 4-player board); the routes only list what is passed.
+    const to = this.offset(pos, dx, dy);
+    if (!to) return [];
+    const routes = leapRoutesVia(
+      // Walk the full rectangle so voided corners don't cut a route short.
+      new RectangularTopology(this.dimensions),
+      pos,
+      dx,
+      dy
+    );
+    return routes.map((r) => ({ ...r, to }));
   }
 }
 
@@ -158,6 +257,20 @@ function isVoidCorner(pos: Position): boolean {
 export class ThreePlayerTopology implements BoardTopology {
   readonly dimensions: BoardDimensions = { files: 24, ranks: 4 };
 
+  /**
+   * Six squares meet at the centre point, so a diagonal aimed straight at it
+   * (from local file d or e of an inner rank, towards the middle) has two ways
+   * out: into either of the two other sections. 'standard' takes the exit
+   * through the neighbour that half of the rank is joined to; 'alternate' takes
+   * the other one. Every other step is identical in both.
+   *
+   * A path can pass through the centre point at most once, so the moves of a
+   * piece are the moves under 'standard' together with those under 'alternate'
+   * — which is how move generation offers both exits (see geometryOf and
+   * withCentreAlternate in boardUtils).
+   */
+  constructor(readonly centreExit: 'standard' | 'alternate' = 'standard') {}
+
   isValid(pos: Position): boolean {
     const fi = fileToIndex(pos.file);
     return fi >= 0 && fi < 24 && pos.rank >= 1 && pos.rank <= 4;
@@ -186,8 +299,15 @@ export class ThreePlayerTopology implements BoardTopology {
     // The partner square is the mirror of this one (local -> 7 - local) in the
     // neighbouring section: the right half of a section joins the clockwise
     // neighbour, the left half the anticlockwise one.
-    const partnerSection =
+    let partnerSection =
       local >= 4 ? (section + 1) % 3 : (section + 2) % 3;
+
+    // A diagonal through the centre point itself can come out on either side.
+    const throughCentre =
+      dy === 1 && ((local === 3 && dx === 1) || (local === 4 && dx === -1));
+    if (throughCentre && this.centreExit === 'alternate') {
+      partnerSection = local >= 4 ? (section + 2) % 3 : (section + 1) % 3;
+    }
 
     // Files run backwards across the join, so the sideways part of this step is
     // applied in the opposite direction once we are through.
@@ -203,38 +323,14 @@ export class ThreePlayerTopology implements BoardTopology {
    *
    * The path convention is: travel diagonally for as long as both components
    * have distance left, then straight for the remainder. Squares along the way
-   * are passed over, not landed on — this only decides which square a leap
-   * arrives at, not whether the path is blocked.
+   * are passed over, not landed on.
    */
   offset(pos: Position, dx: number, dy: number): Position | null {
-    let current = pos;
-    let dirX = Math.sign(dx);
-    let dirY = Math.sign(dy);
-    let remainingX = Math.abs(dx);
-    let remainingY = Math.abs(dy);
+    return walkLeap(this, pos, dx, dy, true)?.to ?? null;
+  }
 
-    while (remainingX > 0 || remainingY > 0) {
-      // Diagonal while both components have distance left, then straight.
-      const stepX = remainingX > 0 ? dirX : 0;
-      const stepY = remainingY > 0 ? dirY : 0;
-
-      const next = this.step(current, stepX, stepY);
-      if (!next) return null;
-
-      if (remainingX > 0) remainingX--;
-      if (remainingY > 0) remainingY--;
-
-      current = next.pos;
-
-      // Crossing the fold flips the whole frame, including the component we
-      // were not stepping this time.
-      if (next.crossed) {
-        dirX = -dirX;
-        dirY = -dirY;
-      }
-    }
-
-    return current;
+  leapRoutes(pos: Position, dx: number, dy: number): LeapRoute[] {
+    return leapRoutesVia(this, pos, dx, dy);
   }
 }
 
@@ -266,16 +362,19 @@ function makeStep(
  * carries an optional boardSize, so call sites do not have to change.
  */
 export function getTopology(
-  dimensions: BoardDimensions & { boardSize?: BoardSize }
+  dimensions: BoardDimensions & { boardSize?: BoardSize; centreAlternate?: boolean }
 ): BoardTopology {
   if (dimensions.boardSize === '3player') {
-    return THREE_PLAYER_TOPOLOGY;
+    return dimensions.centreAlternate ? THREE_PLAYER_TOPOLOGY_ALTERNATE : THREE_PLAYER_TOPOLOGY;
   }
   return new RectangularTopology(dimensions, dimensions.boardSize);
 }
 
 /** Shared instance — the 3-player board has no per-board configuration. */
 export const THREE_PLAYER_TOPOLOGY = new ThreePlayerTopology();
+
+/** The same board, taking the other exit from a diagonal through the centre point. */
+export const THREE_PLAYER_TOPOLOGY_ALTERNATE = new ThreePlayerTopology('alternate');
 
 /** Which section (0 = white, 1 = black, 2 = red) a 3-player square belongs to. */
 export function sectionOf(pos: Position): number {

@@ -11,7 +11,16 @@ interface GameInfoProps {
   isGameOver: boolean;
   resultDescription: string | null;
   moveCount: number;
+  /** How many players take turns; defaults to 2. Used for the move number. */
+  playerCount?: number;
 }
+
+const COLOR_NAME: Record<PlayerColor, string> = {
+  white: 'White',
+  black: 'Black',
+  red: 'Red',
+  blue: 'Blue',
+};
 
 export function GameInfo({
   currentTurn,
@@ -19,6 +28,7 @@ export function GameInfo({
   isGameOver,
   resultDescription,
   moveCount,
+  playerCount = 2,
 }: GameInfoProps) {
   return (
     <div className="game-info">
@@ -30,14 +40,14 @@ export function GameInfo({
         <div className="turn-indicator">
           <div className={`turn-color ${currentTurn}`} />
           <span className="turn-text">
-            {currentTurn === 'white' ? 'White' : 'Black'} to move
+            {COLOR_NAME[currentTurn]} to move
           </span>
           {isCheck && <span className="check-badge">CHECK!</span>}
         </div>
       )}
 
       <div className="move-counter">
-        Move {Math.floor(moveCount / 2) + 1}
+        Move {Math.floor(moveCount / Math.max(1, playerCount)) + 1}
       </div>
     </div>
   );

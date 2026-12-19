@@ -35,6 +35,10 @@ import {
   stepPosition,
   stepPositionFrom,
   geometryOf,
+  withCentreAlternate,
+  unionPositions,
+  isUnjumpable,
+  leapDestination,
 } from './boardUtils';
 import type { Step } from './topology';
 import { positionToString } from '../types';
@@ -49,6 +53,19 @@ import { positionToString } from '../types';
  * but may leave the player's own king in check
  */
 export function generatePseudoLegalMoves(
+  board: BoardState,
+  piece: PieceInstance,
+  enPassantTarget: Position | null
+): Position[] {
+  const moves = generatePseudoLegalMovesOneWay(board, piece, enPassantTarget);
+  // 3-player: a diagonal into the centre point can come out on either side.
+  const alt = withCentreAlternate(board);
+  return alt
+    ? unionPositions(moves, generatePseudoLegalMovesOneWay(alt, piece, enPassantTarget))
+    : moves;
+}
+
+function generatePseudoLegalMovesOneWay(
   board: BoardState,
   piece: PieceInstance,
   enPassantTarget: Position | null
@@ -157,7 +174,8 @@ export function generateLeapMoves(
     const offsets = expandLeapOffset(leap);
 
     for (const offset of offsets) {
-      const targetPos = offsetPosition(piece.position, offset.dx, offset.dy, geometryOf(board));
+      // Leaps jump everything except a Fool (see leapDestination).
+      const targetPos = leapDestination(board, piece.position, offset.dx, offset.dy);
 
       if (!targetPos) continue;
 
@@ -230,6 +248,10 @@ export function generateSpecialMoves(
 
       case 'herald-orthogonal':
         moves.push(...generateHeraldMoves(board, piece));
+        break;
+
+      case 'inquisitor-diagonal':
+        moves.push(...generateInquisitorMoves(board, piece));
         break;
 
       case 'bounce':
@@ -509,6 +531,35 @@ function generateBounceMoves(board: BoardState, piece: PieceInstance): Position[
  * Generate herald moves - 2 squares orthogonally (blockable)
  * Note: Herald has captureType 'none' so it cannot capture by displacement
  */
+/**
+ * Squares reached by stepping 1 or 2 squares diagonally without jumping: the
+ * walk stops at the first occupied square, which is included (as a possible
+ * capture square — callers decide whether it can be taken).
+ */
+export function diagonalTwoStepSquares(board: BoardState, from: Position): Position[] {
+  const out: Position[] = [];
+  for (const dir of getDirectionVectors('diagonal')) {
+    let cursor: Step = { pos: from, dx: dir.dx, dy: dir.dy };
+    for (let i = 0; i < 2; i++) {
+      const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
+      if (!walked) break;
+      out.push(walked.pos);
+      if (!isSquareEmpty(board, walked.pos)) break;
+      cursor = walked;
+    }
+  }
+  return out;
+}
+
+/**
+ * Inquisitor: 1 or 2 squares diagonally, blocked by any piece in between.
+ * It cannot capture, so it only moves to empty squares.
+ */
+function generateInquisitorMoves(board: BoardState, piece: PieceInstance): Position[] {
+  if (!piece.position) return [];
+  return diagonalTwoStepSquares(board, piece.position).filter((sq) => isSquareEmpty(board, sq));
+}
+
 function generateHeraldMoves(board: BoardState, piece: PieceInstance): Position[] {
   if (!piece.position) return [];
 
@@ -712,6 +763,8 @@ function generateGrasshopperMoves(board: BoardState, piece: PieceInstance): Posi
                        hasEnemyPiece(board, nextPos, piece.owner);
 
       if (hasPiece) {
+        // A Fool cannot be jumped over, so it is no hurdle.
+        if (isUnjumpable(board, nextPos)) break;
         // Found the hurdle - check landing square
         const landingPos = stepPositionFrom(nextPos, walked, geometryOf(board));
         if (landingPos) {
@@ -810,7 +863,8 @@ function generateCannonMoves(board: BoardState, piece: PieceInstance): Position[
           moves.push(nextPos); // Can move to empty squares
           cursor = walked!;
         } else {
-          // Found the screen piece (friendly or enemy)
+          // Found the screen piece (friendly or enemy). A Fool can't be hopped.
+          if (isUnjumpable(board, nextPos)) break;
           foundScreen = true;
           cursor = walked!;
         }
@@ -1177,7 +1231,7 @@ function getChameleonCapturePositions(
 
   // Handle leaps (Knight, Catapult, etc.)
   for (const leap of enemyType.movement.leaps) {
-    if (canReachByLeap(chameleon.position, enemy.position, leap, geometryOf(board))) {
+    if (canReachByLeap(board, chameleon.position, enemy.position, leap)) {
       positions.push(enemy.position);
     }
   }
@@ -1474,15 +1528,15 @@ function canReachBySlide(
  * Check if position A can reach position B by the given leap offset
  */
 function canReachByLeap(
+  board: BoardState,
   from: Position,
   to: Position,
-  leap: { dx: number; dy: number; symmetric: boolean },
-  dimensions: { files: number; ranks: number }
+  leap: { dx: number; dy: number; symmetric: boolean }
 ): boolean {
   const offsets = expandLeapOffset(leap);
 
   for (const offset of offsets) {
-    const targetPos = offsetPosition(from, offset.dx, offset.dy, dimensions);
+    const targetPos = leapDestination(board, from, offset.dx, offset.dy);
     if (targetPos && targetPos.file === to.file && targetPos.rank === to.rank) {
       return true;
     }
@@ -1528,6 +1582,13 @@ function canChameleonCaptureWithSpecial(
         // Diagonal capture
         return Math.abs(dx) === 1 && dy === pawnDir;
       }
+    }
+
+    case 'inquisitor-diagonal': {
+      // 1-2 squares diagonally, no jumping
+      return diagonalTwoStepSquares(board, chameleon.position).some(
+        (sq) => sq.file === enemy.position!.file && sq.rank === enemy.position!.rank
+      );
     }
 
     case 'herald-orthogonal': {
@@ -2180,6 +2241,8 @@ function generateVaoMoves(board: BoardState, piece: PieceInstance): Position[] {
           moves.push(nextPos);
           cursor = walked!;
         } else {
+          // A Fool can't serve as the screen: it may not be jumped over.
+          if (isUnjumpable(board, nextPos)) break;
           foundScreen = true;
           cursor = walked!;
         }
@@ -2208,6 +2271,16 @@ function generateVaoMoves(board: BoardState, piece: PieceInstance): Position[] {
  * Similar to move generation but used for determining if a square is under attack
  */
 export function getAttackedSquares(
+  board: BoardState,
+  piece: PieceInstance
+): Position[] {
+  const attacked = getAttackedSquaresOneWay(board, piece);
+  // 3-player: a diagonal into the centre point can come out on either side.
+  const alt = withCentreAlternate(board);
+  return alt ? unionPositions(attacked, getAttackedSquaresOneWay(alt, piece)) : attacked;
+}
+
+function getAttackedSquaresOneWay(
   board: BoardState,
   piece: PieceInstance
 ): Position[] {

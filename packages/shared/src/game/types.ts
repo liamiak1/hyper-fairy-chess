@@ -131,6 +131,7 @@ export type SpecialMovement =
   | 'peasant-capture-forward' // Peasant: capture forward only
   | 'regent-conditional'   // Regent: 2 squares when other royal exists, queen when alone
   | 'herald-orthogonal'    // Herald: 2 squares orthogonally (blockable)
+  | 'inquisitor-diagonal'  // Inquisitor: 1-2 squares diagonally (blockable, no jumping)
   | 'king-one-square'      // King: 1 square any direction
   | 'knight-rider'         // Extended knight moves in a line
   | 'grasshopper'          // Must hop over exactly one piece
@@ -181,6 +182,10 @@ export interface BoardState {
 
   // Board size reference for void-square detection
   boardSize?: BoardSize;
+
+  // 3-player only, internal to move generation: take the other exit from a
+  // diagonal through the centre point. See ThreePlayerTopology.centreExit.
+  centreAlternate?: boolean;
 }
 
 // =============================================================================

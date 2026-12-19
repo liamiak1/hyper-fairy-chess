@@ -32,6 +32,14 @@
   background-color: #2d3748;
 }
 
+.turn-color.red {
+  background-color: #e2483a;
+}
+
+.turn-color.blue {
+  background-color: #3a7be2;
+}
+
 .turn-text {
   font-size: 1.1rem;
   font-weight: 600;

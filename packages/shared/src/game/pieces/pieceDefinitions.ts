@@ -1000,11 +1000,9 @@ export const INQUISITOR: PieceType = {
   canBeJumpedOver: true,
   movement: {
     slides: [],
-    leaps: [
-      { dx: 1, dy: 1, symmetric: true }, // 1 square diagonal
-      { dx: 2, dy: 2, symmetric: true }, // 2 squares diagonal
-    ],
-    special: [],
+    leaps: [],
+    // 1-2 squares diagonally; blocked by a piece in between (it does not jump)
+    special: ['inquisitor-diagonal'],
   },
   captureType: 'none', // Cannot capture - only freezes!
 };

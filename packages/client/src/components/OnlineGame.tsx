@@ -579,6 +579,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
           isGameOver={isGameOver}
           resultDescription={state.gameState.result ? getResultDescription(state.gameState.result) : null}
           moveCount={state.gameState.moveHistory.length}
+          playerCount={state.gameState.boardSize === '3player' ? 3 : state.gameState.boardSize === '4player' ? 4 : 2}
         />
 
         {/* ELO change display */}

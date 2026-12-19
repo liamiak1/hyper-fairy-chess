@@ -70,16 +70,82 @@ export function stepPosition(
  * Memoised per board object, so the extra object is allocated once per position
  * rather than once per move generated.
  */
-const geometryCache = new WeakMap<object, BoardDimensions & { boardSize?: BoardSize }>();
+type Geometry = BoardDimensions & { boardSize?: BoardSize; centreAlternate?: boolean };
 
-export function geometryOf(
-  board: BoardState
-): BoardDimensions & { boardSize?: BoardSize } {
+const geometryCache = new WeakMap<object, Geometry>();
+
+export function geometryOf(board: BoardState): Geometry {
   const cached = geometryCache.get(board);
   if (cached) return cached;
-  const geometry = { ...board.dimensions, boardSize: board.boardSize };
+  const geometry: Geometry = { ...board.dimensions, boardSize: board.boardSize };
+  if (board.centreAlternate) geometry.centreAlternate = true;
   geometryCache.set(board, geometry);
   return geometry;
+}
+
+const alternateCache = new WeakMap<object, BoardState>();
+
+/**
+ * On the 3-player board, the same position seen through the other exit from
+ * the centre point; null on every other board (and on a view that already is
+ * the alternate). Move and attack generation run on both and merge, which is
+ * how a diagonal into the centre can come out on either side.
+ */
+export function withCentreAlternate(board: BoardState): BoardState | null {
+  if (board.boardSize !== '3player' || board.centreAlternate) return null;
+  let alt = alternateCache.get(board);
+  if (!alt) {
+    alt = { ...board, centreAlternate: true };
+    alternateCache.set(board, alt);
+  }
+  return alt;
+}
+
+/** Merge position lists, dropping duplicates and keeping first-seen order. */
+export function unionPositions(a: Position[], b: Position[]): Position[] {
+  const seen = new Set(a.map((p) => `${p.file}${p.rank}`));
+  const out = [...a];
+  for (const p of b) {
+    const key = `${p.file}${p.rank}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/** True if the square holds a piece that may not be jumped over (the Fool). */
+export function isUnjumpable(board: BoardState, pos: Position): boolean {
+  const piece = getPieceAt(board, pos);
+  if (!piece) return false;
+  return PIECE_BY_ID[piece.typeId]?.canBeJumpedOver === false;
+}
+
+/**
+ * Where a leap of (dx, dy) lands, or null if it leaves the board or is blocked.
+ *
+ * Leaps jump everything except a Fool. A straight or diagonal leap is blocked
+ * by a Fool on any square it passes over. A knight-like leap has two routes
+ * (diagonal-then-straight and straight-then-diagonal) and is blocked only if
+ * both are.
+ */
+export function leapDestination(
+  board: BoardState,
+  pos: Position,
+  dx: number,
+  dy: number
+): Position | null {
+  const routes = getTopology(geometryOf(board)).leapRoutes(pos, dx, dy);
+  if (routes.length === 0) return null;
+  const to = routes[0].to;
+  const open = routes.some(
+    (r) =>
+      r.to.file === to.file &&
+      r.to.rank === to.rank &&
+      !r.passed.some((sq) => isUnjumpable(board, sq))
+  );
+  return open ? to : null;
 }
 
 /**
