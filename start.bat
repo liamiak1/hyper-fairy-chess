@@ -6,4 +6,6 @@ echo   Server: http://localhost:3001
 echo.
 echo Press Ctrl+C to stop both services.
 echo.
-pnpm dev
+set "PATH=C:\Program Files\nodejs;%PATH%"
+cd /d "%~dp0"
+call npx pnpm dev
