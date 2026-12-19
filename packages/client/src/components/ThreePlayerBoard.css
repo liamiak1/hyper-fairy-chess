@@ -1,141 +1,86 @@
-/* Board for the folded 3-player game — three 8x4 sections plus fold labels. */
+/* Board for the folded 3-player game — one hexagon, drawn in SVG. */
 
 .tp-board {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  align-items: center;
   width: 100%;
-  max-width: 720px;
+  max-width: 680px;
   margin: 0 auto;
 }
 
-.tp-explainer {
-  margin: 0;
-  max-width: 60ch;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: #9aa4b2;
-  text-align: center;
-}
-
-.tp-section {
+.tp-svg {
+  display: block;
   width: 100%;
-  border: 2px solid #3a4250;
-  border-radius: 8px;
-  padding: 8px;
-  background: #222834;
-}
-
-.tp-section-white { border-color: #d8d8d8; }
-.tp-section-black { border-color: #5a6478; }
-.tp-section-red   { border-color: #b5453a; }
-
-.tp-section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 6px;
-  font-size: 0.85rem;
-}
-
-.tp-owner { font-weight: 700; }
-.tp-owner-white { color: #f2f2f2; }
-.tp-owner-black { color: #97a3bb; }
-.tp-owner-red   { color: #e2685c; }
-
-.tp-section-files {
-  color: #7d8798;
-  font-size: 0.75rem;
-}
-
-.tp-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(4, 1fr);
-  gap: 1px;
-  aspect-ratio: 8 / 4;
-}
-
-.tp-square {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  height: auto;
   user-select: none;
 }
 
-.tp-square.light { background: #b9a084; }
-.tp-square.dark  { background: #7d6a55; }
+/* Squares */
+.tp-square {
+  cursor: pointer;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 0.2;
+}
 
-/* The inner rank sits against the fold */
-.tp-square.inner-rank { box-shadow: inset 0 -3px 0 rgba(255, 214, 102, 0.55); }
-
+.tp-square.light { fill: #b9a084; }
+.tp-square.dark  { fill: #7d6a55; }
 .tp-square:hover { filter: brightness(1.12); }
+.tp-square.last-move { fill: #8a8b5a; }
+.tp-square.selected  { fill: #6f9dd6; }
 
-.tp-square.selected      { background: #6f9dd6; }
-.tp-square.last-move     { background: #8a8b5a; }
-.tp-square.valid-move    { outline: 2px solid rgba(120, 220, 140, 0.75); outline-offset: -2px; }
-.tp-square.capturable    { outline: 3px solid rgba(230, 90, 80, 0.9); outline-offset: -3px; }
-.tp-square.swap-target   { outline: 3px solid rgba(120, 170, 240, 0.9); outline-offset: -3px; }
-.tp-square.valid-placement { outline: 2px dashed rgba(255, 214, 102, 0.9); outline-offset: -2px; }
-.tp-square.special-capture-target { outline: 3px dotted rgba(255, 140, 200, 0.95); outline-offset: -3px; }
-.tp-square.viewing-enemy { outline-style: dashed; }
-
-.tp-coord {
-  position: absolute;
-  top: 1px;
-  left: 3px;
-  font-size: 0.55rem;
-  color: rgba(0, 0, 0, 0.4);
+/* Section borders */
+.tp-section-outline {
+  fill: none;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
   pointer-events: none;
 }
+
+.tp-outline-white { stroke: #d8d8d8; }
+.tp-outline-black { stroke: #5a6478; }
+.tp-outline-red   { stroke: #b5453a; }
+
+/* Highlight outlines */
+.tp-hl {
+  fill: none;
+  pointer-events: none;
+  stroke-linejoin: round;
+}
+
+.tp-hl.valid-move    { stroke: rgba(120, 220, 140, 0.85); stroke-width: 0.7; }
+.tp-hl.capturable    { stroke: rgba(230, 90, 80, 0.95); stroke-width: 1; }
+.tp-hl.swap-target   { stroke: rgba(120, 170, 240, 0.95); stroke-width: 1; }
+.tp-hl.valid-placement { stroke: rgba(255, 214, 102, 0.95); stroke-width: 0.7; stroke-dasharray: 1.5 1; }
+.tp-hl.special-capture-target { stroke: rgba(255, 140, 200, 0.95); stroke-width: 1; stroke-dasharray: 0.6 0.6; }
+.tp-hl.viewing-enemy { stroke-dasharray: 1.5 1; }
+
+/* Pieces */
+.tp-pieces { pointer-events: none; }
 
 .tp-piece {
-  font-size: clamp(1rem, 4vw, 1.9rem);
-  line-height: 1;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+
+.tp-piece.white { fill: #fdfdfd; stroke: #000; stroke-width: 0.6; }
+.tp-piece.black { fill: #1d2330; stroke: #cbd3e1; stroke-width: 0.4; }
+.tp-piece.red   { fill: #e2483a; stroke: #2a0d0a; stroke-width: 0.5; }
+.tp-piece.frozen { opacity: 0.5; }
+
+.tp-move-dot  { fill: rgba(60, 190, 100, 0.75); }
+.tp-place-dot { fill: rgba(255, 214, 102, 0.8); }
+
+/* Player names */
+.tp-label {
+  font-size: 6px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
   pointer-events: none;
+  opacity: 0.7;
 }
 
-.tp-piece.white { color: #fdfdfd; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
-.tp-piece.black { color: #1d2330; text-shadow: 0 0 2px #cbd3e1; }
-.tp-piece.red   { color: #e2483a; text-shadow: 0 0 2px #2a0d0a; }
-.tp-piece.frozen { opacity: 0.5; filter: grayscale(0.7); }
-
-.tp-move-dot,
-.tp-place-dot {
-  width: 26%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.tp-move-dot  { background: rgba(60, 190, 100, 0.75); }
-.tp-place-dot { background: rgba(255, 214, 102, 0.8); }
-
-/* Fold labels: left half and right half of the inner rank */
-.tp-fold-band {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  margin-top: 3px;
-}
-
-.tp-fold {
-  padding: 3px 4px;
-  font-size: 0.68rem;
-  text-align: center;
-  border-radius: 3px;
-  background: #2b3240;
-  color: #9aa4b2;
-}
-
-.tp-fold-white { color: #e8e8e8; }
-.tp-fold-black { color: #97a3bb; }
-.tp-fold-red   { color: #e2685c; }
-
-@media (max-width: 560px) {
-  .tp-piece { font-size: clamp(0.8rem, 5vw, 1.4rem); }
-  .tp-coord { display: none; }
-}
+.tp-label.active { opacity: 1; text-decoration: underline; }
+.tp-label-white { fill: #f2f2f2; }
+.tp-label-black { fill: #97a3bb; }
+.tp-label-red   { fill: #e2685c; }

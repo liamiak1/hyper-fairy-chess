@@ -1,20 +1,23 @@
 /**
- * Board for the folded 3-player game.
+ * Board for the folded 3-player game, drawn as one hexagon.
  *
- * The board is three 8x4 sections joined at the centre, and that join cannot be
- * drawn faithfully on a flat page: each section's inner rank folds onto halves
- * of BOTH its neighbours, so no flat arrangement puts every pair of joined
- * squares next to each other.
- *
- * Rather than pick a pretty layout that quietly lies about which squares touch,
- * the three sections are drawn as three plain grids and the join is labelled:
- * under each inner rank, a band says which section that half folds into. The
- * highlighting does the rest — select a piece and its legal moves light up
- * across all three grids, wherever they land.
+ * The three 8x4 sections are split into six 4x4 kites around the centre — the
+ * classic three-player chess board. This is the same topology the engine uses
+ * (see utils/threePlayerGeometry.ts): every pair of squares joined at the fold
+ * is drawn sharing an edge, so the picture needs no labels to explain it.
  */
 
 import type { Position, PieceInstance, Move, PlayerColor } from '@hyper-fairy-chess/shared';
 import { positionToString, PIECE_BY_ID, THREE_PLAYER_SEATS } from '@hyper-fairy-chess/shared';
+import {
+  cellPolygon,
+  polygonArea,
+  polygonCenter,
+  sectionLabel,
+  sectionOutline,
+  toPointsAttr,
+  type Pt,
+} from '../utils/threePlayerGeometry';
 import './ThreePlayerBoard.css';
 
 interface SpecialCaptureTarget {
@@ -44,21 +47,38 @@ const SECTION_LABEL: Record<PlayerColor, string> = {
   blue: 'Blue',
 };
 
-/** Files a..x, eight per section. */
-function fileOf(section: number, local: number): string {
-  return String.fromCharCode(97 + section * 8 + local);
+interface Cell {
+  key: string;
+  position: Position;
+  local: number;
+  rank: number;
+  points: Pt[];
+  pointsAttr: string;
+  center: Pt;
+  size: number; // rough linear size, for scaling pieces and dots
 }
 
-/**
- * Which section each half of an inner rank folds into.
- * Right half (local 4-7) joins the next section round; left half the previous.
- */
-function foldTargets(section: number): { left: PlayerColor; right: PlayerColor } {
-  return {
-    left: THREE_PLAYER_SEATS[(section + 2) % 3],
-    right: THREE_PLAYER_SEATS[(section + 1) % 3],
-  };
-}
+/** The 96 squares never move, so their shapes are computed once. */
+const CELLS: Cell[] = (() => {
+  const cells: Cell[] = [];
+  for (let fi = 0; fi < 24; fi++) {
+    for (let rank = 1; rank <= 4; rank++) {
+      const file = String.fromCharCode(97 + fi);
+      const points = cellPolygon(fi, rank);
+      cells.push({
+        key: `${file}${rank}`,
+        position: { file, rank } as unknown as Position,
+        local: fi % 8,
+        rank,
+        points,
+        pointsAttr: toPointsAttr(points),
+        center: polygonCenter(points),
+        size: Math.sqrt(polygonArea(points)),
+      });
+    }
+  }
+  return cells;
+})();
 
 export function ThreePlayerBoard({
   pieces,
@@ -81,11 +101,8 @@ export function ThreePlayerBoard({
 
   const validMoveSet = new Set(validMoves.map(positionToString));
   const validPlacementSet = new Set(validPlacementSquares.map(positionToString));
-
-  const selectedPiece = selectedSquare
-    ? pieceMap.get(positionToString(selectedSquare))
-    : null;
-  const selectedPieceOwner = selectedPiece?.owner;
+  const selectedKey = selectedSquare ? positionToString(selectedSquare) : null;
+  const selectedPieceOwner = selectedKey ? pieceMap.get(selectedKey)?.owner : undefined;
 
   const hoveredMoveKey = hoveredMove ? positionToString(hoveredMove) : null;
   const specialCaptureSet = new Set(
@@ -97,118 +114,140 @@ export function ThreePlayerBoard({
   const lastMoveFromKey = lastMove ? positionToString(lastMove.from) : null;
   const lastMoveToKey = lastMove ? positionToString(lastMove.to) : null;
 
-  const renderSection = (section: number) => {
-    const owner: PlayerColor = THREE_PLAYER_SEATS[section];
-    const folds = foldTargets(section);
-
-    // Rank 4 (the inner rank, at the fold) is drawn nearest the join, so ranks
-    // run 1 at the far edge down to 4 at the near edge.
-    const ranks = [1, 2, 3, 4];
-
-    return (
-      <div className={`tp-section tp-section-${owner}`} key={owner}>
-        <div className="tp-section-header">
-          <span className={`tp-owner tp-owner-${owner}`}>{SECTION_LABEL[owner]}</span>
-          <span className="tp-section-files">
-            files {fileOf(section, 0)}–{fileOf(section, 7)}
-          </span>
-        </div>
-
-        <div className="tp-grid">
-          {ranks.map((rank) =>
-            Array.from({ length: 8 }, (_, local) => {
-              const file = fileOf(section, local);
-              const position = { file, rank } as unknown as Position;
-              const posKey = `${file}${rank}`;
-
-              const piece = pieceMap.get(posKey);
-              const pieceType = piece ? PIECE_BY_ID[piece.typeId] : null;
-
-              const isSelected =
-                selectedSquare != null &&
-                selectedSquare.file === file &&
-                selectedSquare.rank === rank;
-              const isValidMove = validMoveSet.has(posKey);
-              const isValidPlacement = validPlacementSet.has(posKey);
-              const isLastMoveSquare =
-                posKey === lastMoveFromKey || posKey === lastMoveToKey;
-              const isSpecialCaptureTarget = specialCaptureSet.has(posKey);
-
-              const isCapture =
-                isValidMove && piece !== undefined && piece.owner !== selectedPieceOwner;
-              const isSwap =
-                isValidMove && piece !== undefined && piece.owner === selectedPieceOwner;
-
-              const classes = [
-                'tp-square',
-                (local + rank) % 2 === 1 ? 'light' : 'dark',
-                rank === 4 ? 'inner-rank' : '',
-                isSelected ? 'selected' : '',
-                isValidMove ? 'valid-move' : '',
-                isValidPlacement ? 'valid-placement' : '',
-                isLastMoveSquare ? 'last-move' : '',
-                isCapture ? 'capturable' : '',
-                isSwap ? 'swap-target' : '',
-                isSpecialCaptureTarget ? 'special-capture-target' : '',
-                isViewingEnemy && isValidMove ? 'viewing-enemy' : '',
-              ]
-                .filter(Boolean)
-                .join(' ');
-
-              return (
-                <div
-                  key={posKey}
-                  className={classes}
-                  title={posKey}
-                  onClick={() => onSquareClick(position)}
-                  onMouseEnter={() => isValidMove && onSquareHover?.(position)}
-                  onMouseLeave={() => isValidMove && onSquareHover?.(null)}
-                  onContextMenu={(e) => {
-                    if (piece && onPieceRightClick) {
-                      e.preventDefault();
-                      onPieceRightClick(piece.typeId, piece.owner, e.clientX, e.clientY);
-                    }
-                  }}
-                >
-                  <span className="tp-coord">{posKey}</span>
-                  {piece && pieceType && (
-                    <div
-                      className={`tp-piece ${piece.owner} ${piece.isFrozen ? 'frozen' : ''}`}
-                      title={`${pieceType.name} (${piece.owner})`}
-                    >
-                      {pieceType.symbol}
-                    </div>
-                  )}
-                  {isValidMove && !piece && <div className="tp-move-dot" />}
-                  {isValidPlacement && !piece && <div className="tp-place-dot" />}
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Which section each half of the inner rank folds into */}
-        <div className="tp-fold-band">
-          <div className={`tp-fold tp-fold-${folds.left}`}>
-            ↑ folds into {SECTION_LABEL[folds.left]}
-          </div>
-          <div className={`tp-fold tp-fold-${folds.right}`}>
-            ↑ folds into {SECTION_LABEL[folds.right]}
-          </div>
-        </div>
-      </div>
-    );
-  };
+  const cells = CELLS.map((cell) => {
+    const piece = pieceMap.get(cell.key);
+    const isValidMove = validMoveSet.has(cell.key);
+    return {
+      cell,
+      piece,
+      pieceType: piece ? PIECE_BY_ID[piece.typeId] : undefined,
+      isValidMove,
+      isValidPlacement: validPlacementSet.has(cell.key),
+      isSelected: cell.key === selectedKey,
+      isLastMove: cell.key === lastMoveFromKey || cell.key === lastMoveToKey,
+      isCapture: isValidMove && piece !== undefined && piece.owner !== selectedPieceOwner,
+      isSwap: isValidMove && piece !== undefined && piece.owner === selectedPieceOwner,
+      isSpecialCaptureTarget: specialCaptureSet.has(cell.key),
+    };
+  });
 
   return (
     <div className={`tp-board ${currentTurn ? `${currentTurn}-turn` : ''}`}>
-      <p className="tp-explainer">
-        Three 8×4 sections joined at the centre. Pawns advance towards rank 4,
-        cross the join into an opponent&rsquo;s section, and promote on their
-        rank 1. The join cannot be drawn flat, so each half of an inner rank is
-        labelled with the section it folds into.
-      </p>
-      {[0, 1, 2].map(renderSection)}
+      <svg className="tp-svg" viewBox="-112 -102 224 204" role="img" aria-label="Three-player board">
+        {/* Squares: fill colour and all the mouse handling */}
+        <g>
+          {cells.map(({ cell, piece, isValidMove, isSelected, isLastMove }) => (
+            <polygon
+              key={cell.key}
+              points={cell.pointsAttr}
+              className={[
+                'tp-square',
+                (cell.local + cell.rank) % 2 === 1 ? 'light' : 'dark',
+                isSelected ? 'selected' : isLastMove ? 'last-move' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={() => onSquareClick(cell.position)}
+              onMouseEnter={() => isValidMove && onSquareHover?.(cell.position)}
+              onMouseLeave={() => isValidMove && onSquareHover?.(null)}
+              onContextMenu={(e) => {
+                if (piece && onPieceRightClick) {
+                  e.preventDefault();
+                  onPieceRightClick(piece.typeId, piece.owner, e.clientX, e.clientY);
+                }
+              }}
+            >
+              <title>{cell.key}</title>
+            </polygon>
+          ))}
+        </g>
+
+        {/* Section borders, coloured by owner */}
+        <g className="tp-sections">
+          {THREE_PLAYER_SEATS.map((owner, s) => (
+            <polygon
+              key={owner}
+              points={toPointsAttr(sectionOutline(s))}
+              className={`tp-section-outline tp-outline-${owner}`}
+            />
+          ))}
+        </g>
+
+        {/* Highlight outlines, drawn after the squares so neighbours don't cover them */}
+        <g className="tp-highlights">
+          {cells.map(({ cell, isValidMove, isValidPlacement, isCapture, isSwap, isSpecialCaptureTarget }) => {
+            const kind = isSpecialCaptureTarget
+              ? 'special-capture-target'
+              : isCapture
+                ? 'capturable'
+                : isSwap
+                  ? 'swap-target'
+                  : isValidPlacement
+                    ? 'valid-placement'
+                    : isValidMove
+                      ? 'valid-move'
+                      : null;
+            if (!kind) return null;
+            return (
+              <polygon
+                key={cell.key}
+                points={cell.pointsAttr}
+                className={`tp-hl ${kind} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''}`}
+              />
+            );
+          })}
+        </g>
+
+        {/* Pieces and move dots */}
+        <g className="tp-pieces">
+          {cells.map(({ cell, piece, pieceType, isValidMove, isValidPlacement }) => {
+            const [x, y] = cell.center;
+            if (piece && pieceType) {
+              return (
+                <text
+                  key={cell.key}
+                  x={x}
+                  y={y}
+                  className={`tp-piece ${piece.owner} ${piece.isFrozen ? 'frozen' : ''}`}
+                  style={{ fontSize: cell.size * 0.78 }}
+                >
+                  {pieceType.symbol}
+                </text>
+              );
+            }
+            if (isValidMove || isValidPlacement) {
+              return (
+                <circle
+                  key={cell.key}
+                  cx={x}
+                  cy={y}
+                  r={cell.size * 0.15}
+                  className={isValidMove ? 'tp-move-dot' : 'tp-place-dot'}
+                />
+              );
+            }
+            return null;
+          })}
+        </g>
+
+        {/* Player names outside their back rank */}
+        <g className="tp-labels">
+          {THREE_PLAYER_SEATS.map((owner, s) => {
+            const { at, rotate } = sectionLabel(s);
+            return (
+              <text
+                key={owner}
+                x={at[0]}
+                y={at[1]}
+                transform={`rotate(${rotate} ${at[0]} ${at[1]})`}
+                className={`tp-label tp-label-${owner} ${currentTurn === owner ? 'active' : ''}`}
+              >
+                {SECTION_LABEL[owner]}
+              </text>
+            );
+          })}
+        </g>
+      </svg>
     </div>
   );
 }

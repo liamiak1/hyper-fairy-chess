@@ -66,7 +66,7 @@ export function MainMenu({ onLocalPlay, onAIPlay, on4PlayerPlay, on3PlayerPlay, 
             <span className="btn-icon">⚄</span>
             <span className="btn-text">
               <span className="btn-title">3-Player (Local)</span>
-              <span className="btn-desc">GreenChess-style triangular board</span>
+              <span className="btn-desc">Hexagonal three-player board</span>
             </span>
           </button>
 
