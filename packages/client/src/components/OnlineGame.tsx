@@ -480,7 +480,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
           // Check if this is a promotion move
           const pieceType = PIECE_BY_ID[movingPiece.typeId];
           const boardConfig = BOARD_CONFIGS[state.settings!.boardSize];
-          const dimensions = { files: boardConfig.files, ranks: boardConfig.ranks };
+          const dimensions = { files: boardConfig.files, ranks: boardConfig.ranks, boardSize: state.settings!.boardSize };
 
           if (pieceType && isPromotionMove(movingPiece, pieceType, position, dimensions)) {
             // Get promotion options based on pieces in the game

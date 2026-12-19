@@ -34,6 +34,7 @@ import {
   getCheckersCaptures,
   getChameleonCaptures,
   isPromotionMove,
+  geometryOf,
   getPromotionOptionsForPiece,
   getGameResult,
   getResultDescription,
@@ -434,7 +435,7 @@ export function useChessGame(
         const pieceType = PIECE_BY_ID[selectedPiece.typeId];
         if (
           pieceType &&
-          isPromotionMove(selectedPiece, pieceType, position, gameState.board.dimensions)
+          isPromotionMove(selectedPiece, pieceType, position, geometryOf(gameState.board))
         ) {
           // Set promotion pending
           setPromotionPending({

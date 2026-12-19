@@ -24,6 +24,7 @@ import {
   getKing,
   hasCapturableEnemyPiece,
   hashPosition,
+  geometryOf,
 } from '../board/boardUtils';
 import { isCastlingMove } from './castling';
 import { isInCheck } from './checkDetection';
@@ -954,7 +955,7 @@ export function prepareMoveFromPositions(
   }
 
   // Check for promotion
-  const isPawnPromotion = isPromotionMove(piece, pieceType, to, gameState.board.dimensions);
+  const isPawnPromotion = isPromotionMove(piece, pieceType, to, geometryOf(gameState.board));
 
   // Check for swap move (Phantom King, Chamberlain)
   let isSwap = false;

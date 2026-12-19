@@ -5,6 +5,7 @@
 import type {
   Position,
   BoardDimensions,
+  BoardSize,
   PieceInstance,
   PieceType,
   GameState,
@@ -17,24 +18,33 @@ import { getPromotionRank, isOnPromotionLine } from '../board/boardUtils';
 // =============================================================================
 
 /**
- * Check if a move is a promotion move
+ * Check if a move is a promotion move.
+ *
+ * Pass the board geometry (`geometryOf(board)`), not bare `board.dimensions`:
+ * the dimensions alone can't tell the folded 3-player board from a plain 24x4
+ * rectangle, and on that board pawns promote on an opponent's back rank, not
+ * on the far rank of the grid (which is the centre of the board).
  */
 export function isPromotionMove(
   piece: PieceInstance,
   pieceType: PieceType,
   to: Position,
-  dimensions: BoardDimensions
+  geometry: BoardDimensions & { boardSize?: BoardSize }
 ): boolean {
   // Only pawn-type pieces can promote
   if (!isPawnType(pieceType)) return false;
 
-  // For red/blue horizontal players, use isOnPromotionLine
-  if (piece.owner === 'red' || piece.owner === 'blue') {
-    return isOnPromotionLine(to, piece.owner, dimensions);
+  // 3-player (any colour) and red/blue use the general promotion-line rule
+  if (
+    geometry.boardSize === '3player' ||
+    piece.owner === 'red' ||
+    piece.owner === 'blue'
+  ) {
+    return isOnPromotionLine(to, piece.owner, geometry);
   }
 
   // White/Black: check promotion rank
-  const promotionRank = getPromotionRank(piece.owner, dimensions);
+  const promotionRank = getPromotionRank(piece.owner, geometry);
   return to.rank === promotionRank;
 }
 
