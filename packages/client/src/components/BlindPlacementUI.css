@@ -331,3 +331,25 @@
   border-color: #f44336;
   color: #f44336;
 }
+
+.btn-auto-place {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #6c5ce7;
+  border-radius: 6px;
+  background: rgba(108, 92, 231, 0.2);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-auto-place:hover:not(:disabled) {
+  background: rgba(108, 92, 231, 0.35);
+}
+
+.btn-auto-place:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

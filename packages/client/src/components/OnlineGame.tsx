@@ -13,6 +13,7 @@ interface SpecialCaptureTarget {
 }
 import {
   BOARD_CONFIGS,
+  planAutoPlacement,
   getPlacementZones,
   getValidPlacementSquares,
   generateLegalMoves,
@@ -130,6 +131,29 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
       positionMap,
     };
   }, [state.gameState?.board]);
+
+  // Online alternating placement: when auto mode is on, place one piece on a
+  // random valid square each time it becomes our turn. (The server takes one
+  // piece per turn, so the whole army can't be sent at once as in blind mode.)
+  const [autoPlaceOn, setAutoPlaceOn] = useState(false);
+  useEffect(() => {
+    if (state.phase !== 'placement' && autoPlaceOn) setAutoPlaceOn(false);
+  }, [state.phase, autoPlaceOn]);
+  useEffect(() => {
+    const ps = state.placementState;
+    const color = state.playerColor;
+    if (!autoPlaceOn || state.phase !== 'placement' || state.blindMode || !ps || !color || !board) return;
+    if (ps.currentPlacer !== color) return;
+    const mine = color === 'white' ? ps.whitePiecesToPlace : ps.blackPiecesToPlace;
+    if (mine.length === 0) return;
+    const step = planAutoPlacement(board, mine, color, state.settings!.boardSize).steps[0];
+    if (!step) return;
+    const t = setTimeout(() => {
+      setSelectedPieceToPlace(null);
+      actions.placePiece(step.pieceId, step.position);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [autoPlaceOn, state.phase, state.blindMode, state.placementState, state.playerColor, state.settings, board, actions]);
 
   // Find selected piece (for playing phase)
   const isPlayingPhase = (state.phase === 'playing' || state.phase === 'ended') && state.gameState;
@@ -395,6 +419,11 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
             playerColor={state.playerColor!}
             whitePiecesRemaining={state.placementState.whitePiecesToPlace.length}
             blackPiecesRemaining={state.placementState.blackPiecesToPlace.length}
+            onAutoPlace={() => setAutoPlaceOn((on) => !on)}
+            autoPlaceActive={autoPlaceOn}
+            autoPlaceLabel={autoPlaceOn ? '🎲 Auto-placing on your turns (click to stop)' : '🎲 Auto-place my pieces'}
+            autoPlaceTitle="Place your remaining pieces on random valid squares, one each time it's your turn"
+            autoPlaceDisabled={myPieces.length === 0}
           />
         </div>
 

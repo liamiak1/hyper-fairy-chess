@@ -4,6 +4,7 @@
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { buildAIDraft } from '../ai/aiDraft';
+import type { BoardState } from '@hyper-fairy-chess/shared';
 import type {
   GameState,
   Position,
@@ -42,7 +43,6 @@ import {
   createPlacementStateFromDrafts,
   getPlacementZones,
   getValidPlacementSquares,
-  isValidPlacement,
   getPiecesToPlace,
   isPlacementComplete,
   getNextPlacer,
@@ -61,6 +61,8 @@ import {
   createThreePlayerGameState,
   createFourPlayerPlacementState,
   createThreePlayerPlacementState,
+  applyPlacementClick,
+  planAutoPlacement,
 } from '@hyper-fairy-chess/shared';
 
 // =============================================================================
@@ -119,6 +121,8 @@ export interface UseChessGameReturn {
   // Placement actions
   selectPieceToPlace: (piece: PieceInstance) => void;
   placePiece: (position: Position) => void;
+  /** Auto-place the current placer's remaining pieces on random valid squares. */
+  autoPlace: () => void;
 
   // Draft actions
   startDraft: (budget: number) => void;
@@ -602,154 +606,86 @@ export function useChessGame(
   /**
    * Place the selected piece on the board
    */
-  const placePiece = useCallback(
-    (position: Position) => {
-      if (!placementState || !selectedPieceToPlace) return;
+  /**
+   * Record that `placer` has placed the pieces in `placedIds`, now standing on
+   * `newBoard`: drop them from the to-place list, pass the turn to the next
+   * player with pieces left, and start play once everyone is done.
+   */
+  const commitPlacement = useCallback(
+    (newBoard: BoardState, placedIds: Set<string>, placer: PlayerColor) => {
+      if (!placementState) return;
+      const remove = (list: PieceInstance[] | undefined, color: PlayerColor) =>
+        color === placer && list ? list.filter((p) => !placedIds.has(p.id)) : list;
 
-      const zones = getPlacementZones(gameState.boardSize, placementState.currentPlacer);
-      if (!isValidPlacement(gameState.board, selectedPieceToPlace, position, zones, gameState.boardSize)) return;
-
-      const currentPlacer = placementState.currentPlacer;
-      let actualPosition = position;
-
-      // Herald special placement: goes to pawn rank instead of back rank
-      // Also need to move any existing pawn on that file to the back rank
-      let pawnToMove: PieceInstance | null = null;
-      let pawnNewPosition: Position | null = null;
-
-      if (isHerald(selectedPieceToPlace)) {
-        actualPosition = getHeraldActualPosition(
-          position,
-          currentPlacer,
-          gameState.board.dimensions
-        );
-
-        // Pawn swap only applies to white/black (rank-based placement)
-        if (currentPlacer !== 'red' && currentPlacer !== 'blue') {
-        // Check if there's already a pawn on the pawn rank in this file
-        const pawnRank = currentPlacer === 'white' ? 2 : (gameState.board.dimensions.ranks - 1);
-        const pawnRankPosKey = `${actualPosition.file}${pawnRank}`;
-        const existingPieceId = gameState.board.positionMap.get(pawnRankPosKey);
-
-        if (existingPieceId) {
-          const existingPiece = gameState.board.pieces.find((p) => p.id === existingPieceId);
-          if (existingPiece) {
-            const existingPieceType = PIECE_BY_ID[existingPiece.typeId];
-            if (existingPieceType?.tier === 'pawn' && existingPiece.owner === currentPlacer) {
-              // Move this pawn to the back rank
-              pawnToMove = existingPiece;
-              pawnNewPosition = getPawnSwapPosition(
-                actualPosition.file,
-                currentPlacer,
-                gameState.board.dimensions
-              );
-            }
-          }
-        }
-        } // end if (currentPlacer !== 'red' && currentPlacer !== 'blue')
-      } // end if (isHerald)
-
-      // Pawn special placement: if Herald is already on pawn rank in this file, go to back rank
-      const pieceType = PIECE_BY_ID[selectedPieceToPlace.typeId];
-      if (pieceType && pieceType.tier === 'pawn' && currentPlacer !== 'red' && currentPlacer !== 'blue') {
-        if (shouldPawnSwapToBackRank(
-          gameState.board,
-          position.file,
-          currentPlacer,
-          gameState.board.dimensions
-        )) {
-          actualPosition = getPawnSwapPosition(
-            position.file,
-            currentPlacer,
-            gameState.board.dimensions
-          );
-        }
-      }
-
-      // Create the placed piece with actual position
-      const placedPiece: PieceInstance = {
-        ...selectedPieceToPlace,
-        position: actualPosition,
+      const lists = {
+        whitePiecesToPlace: remove(placementState.whitePiecesToPlace, 'white')!,
+        blackPiecesToPlace: remove(placementState.blackPiecesToPlace, 'black')!,
+        redPiecesToPlace: remove(placementState.redPiecesToPlace, 'red'),
+        bluePiecesToPlace: remove(placementState.bluePiecesToPlace, 'blue'),
       };
-
-      // Update board state - add piece to board
-      let newPieces = [...gameState.board.pieces, placedPiece];
-      const newPositionMap = new Map(gameState.board.positionMap);
-
-      // If a pawn needs to be moved due to Herald placement, update it
-      if (pawnToMove && pawnNewPosition) {
-        newPieces = newPieces.map((p) =>
-          p.id === pawnToMove!.id ? { ...p, position: pawnNewPosition } : p
-        );
-        // Remove pawn from old position and add to new position
-        newPositionMap.delete(`${pawnToMove.position!.file}${pawnToMove.position!.rank}`);
-        newPositionMap.set(`${pawnNewPosition.file}${pawnNewPosition.rank}`, pawnToMove.id);
-      }
-      newPositionMap.set(`${actualPosition.file}${actualPosition.rank}`, placedPiece.id);
-
-      // Update placement state - remove piece from to-place list
-      const newWhitePieces =
-        currentPlacer === 'white'
-          ? placementState.whitePiecesToPlace.filter((p) => p.id !== selectedPieceToPlace.id)
-          : placementState.whitePiecesToPlace;
-      const newBlackPieces =
-        currentPlacer === 'black'
-          ? placementState.blackPiecesToPlace.filter((p) => p.id !== selectedPieceToPlace.id)
-          : placementState.blackPiecesToPlace;
-      const newRedPieces =
-        currentPlacer === 'red'
-          ? (placementState.redPiecesToPlace ?? []).filter((p) => p.id !== selectedPieceToPlace.id)
-          : placementState.redPiecesToPlace;
-      const newBluePieces =
-        currentPlacer === 'blue'
-          ? (placementState.bluePiecesToPlace ?? []).filter((p) => p.id !== selectedPieceToPlace.id)
-          : placementState.bluePiecesToPlace;
-
-      // Create updated placement state to check completion
       const updatedPlacementState: PlacementState = {
-        whitePiecesToPlace: newWhitePieces,
-        blackPiecesToPlace: newBlackPieces,
-        redPiecesToPlace: newRedPieces,
-        bluePiecesToPlace: newBluePieces,
-        currentPlacer: getNextPlacer(
-          { ...placementState, whitePiecesToPlace: newWhitePieces, blackPiecesToPlace: newBlackPieces, redPiecesToPlace: newRedPieces, bluePiecesToPlace: newBluePieces },
-          currentPlacer
-        ),
+        ...placementState,
+        ...lists,
+        currentPlacer: getNextPlacer({ ...placementState, ...lists }, placer),
         selectedPieceId: null,
-        mode: placementState.mode,
-        whiteReady: placementState.whiteReady,
-        blackReady: placementState.blackReady,
       };
-
-      // Check if placement is complete
       const placementComplete = isPlacementComplete(updatedPlacementState);
 
-      // Update game state
       setGameState((prev) => {
-        let newBoard = {
+        let board: BoardState = {
           ...prev.board,
-          pieces: newPieces,
-          positionMap: newPositionMap,
+          pieces: newBoard.pieces,
+          positionMap: newBoard.positionMap,
         };
-
         // Initialize royal tracking when placement completes (for Regent logic)
-        if (placementComplete) {
-          newBoard = initializeRoyalTracking(newBoard);
-        }
-
+        if (placementComplete) board = initializeRoyalTracking(board);
         return {
           ...prev,
-          board: newBoard,
+          board,
           phase: placementComplete ? 'play' : 'placement',
           currentTurn: placementComplete ? 'white' : updatedPlacementState.currentPlacer,
         };
       });
-
-      // Update placement state
       setPlacementState(placementComplete ? null : updatedPlacementState);
     },
-    [placementState, selectedPieceToPlace, gameState]
+    [placementState]
   );
+
+  /**
+   * Place the selected piece on the clicked square. The rules for what a click
+   * does (including Herald / pawn swaps) live in shared applyPlacementClick.
+   */
+  const placePiece = useCallback(
+    (position: Position) => {
+      if (!placementState || !selectedPieceToPlace) return;
+      const placer = placementState.currentPlacer;
+      const newBoard = applyPlacementClick(
+        gameState.board,
+        selectedPieceToPlace,
+        position,
+        placer,
+        gameState.boardSize
+      );
+      if (!newBoard) return;
+      commitPlacement(newBoard, new Set([selectedPieceToPlace.id]), placer);
+    },
+    [placementState, selectedPieceToPlace, gameState, commitPlacement]
+  );
+
+  /**
+   * Auto-place every remaining piece of the player whose turn it is to place,
+   * on random valid squares, then pass the turn on.
+   */
+  const autoPlace = useCallback(() => {
+    if (!placementState) return;
+    const placer = placementState.currentPlacer;
+    if (aiColor && placer === aiColor) return;
+    const pieces = getPiecesToPlace(placementState, placer);
+    if (pieces.length === 0) return;
+    const plan = planAutoPlacement(gameState.board, pieces, placer, gameState.boardSize);
+    if (plan.steps.length === 0) return;
+    commitPlacement(plan.board, new Set(plan.steps.map((st) => st.pieceId)), placer);
+  }, [placementState, gameState, aiColor, commitPlacement]);
 
   // ==========================================================================
   // Draft Actions
@@ -1175,6 +1111,7 @@ export function useChessGame(
     // Placement actions
     selectPieceToPlace,
     placePiece,
+    autoPlace,
 
     // Draft actions
     startDraft,

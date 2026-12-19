@@ -3,8 +3,8 @@
  */
 
 import { useState } from 'react';
-import type { PieceInstance, PlayerColor, Position, BoardSize, PieceTier, PieceType } from '@hyper-fairy-chess/shared';
-import { BOARD_CONFIGS, PIECE_BY_ID, getPlacementZones, getValidPlacementSquares } from '@hyper-fairy-chess/shared';
+import type { PieceInstance, PlayerColor, Position, BoardSize, PieceTier, PieceType, BoardState } from '@hyper-fairy-chess/shared';
+import { BOARD_CONFIGS, PIECE_BY_ID, getPlacementZones, getValidPlacementSquares, planAutoPlacement } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
 import { PieceInfoPopup } from './PieceInfoPopup';
 import './BlindPlacementUI.css';
@@ -135,6 +135,25 @@ export function BlindPlacementUI({
 
   const allPiecesPlaced = piecesToPlace.length === 0;
 
+  // Plan random placements for everything left, then send them as ordinary
+  // placement clicks; the server applies the same rules, in order.
+  const handleAutoPlace = () => {
+    if (myReady || allPiecesPlaced) return;
+    const positionMap = new Map<string, string>();
+    for (const p of boardPieces) {
+      if (p.position) positionMap.set(`${p.position.file}${p.position.rank}`, p.id);
+    }
+    const board = {
+      pieces: boardPieces,
+      positionMap,
+      dimensions: { files: boardConfig.files, ranks: boardConfig.ranks },
+      boardSize,
+    } as BoardState;
+    const { steps } = planAutoPlacement(board, piecesToPlace, playerColor, boardSize);
+    setSelectedPiece(null);
+    for (const step of steps) onPlacePiece(step.pieceId, step.position);
+  };
+
   // Group pieces by tier
   const piecesByTier = groupPiecesByTier(piecesToPlace);
   const opponentPiecesByTier = groupPiecesByTier(opponentArmy);
@@ -205,6 +224,16 @@ export function BlindPlacementUI({
               <p className="panel-subtitle">
                 {piecesToPlace.length} remaining to place
               </p>
+
+              <button
+                type="button"
+                className="btn-auto-place"
+                onClick={handleAutoPlace}
+                disabled={allPiecesPlaced}
+                title="Place all your remaining pieces on random valid squares"
+              >
+                🎲 Auto-place my pieces
+              </button>
 
               <div className="pieces-to-place">
                 <PieceTierGroup

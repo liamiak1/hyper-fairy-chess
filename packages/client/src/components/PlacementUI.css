@@ -71,6 +71,33 @@
   font-style: italic;
 }
 
+.auto-place-btn {
+  display: block;
+  width: 100%;
+  margin: -6px 0 14px;
+  padding: 8px 12px;
+  border: 1px solid #6c5ce7;
+  border-radius: 6px;
+  background: rgba(108, 92, 231, 0.12);
+  color: #4b3fb8;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auto-place-btn:hover:not(:disabled) {
+  background: rgba(108, 92, 231, 0.25);
+}
+
+.auto-place-btn.active {
+  background: #6c5ce7;
+  color: #fff;
+}
+
+.auto-place-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .pieces-to-place {
   display: flex;
   flex-direction: column;

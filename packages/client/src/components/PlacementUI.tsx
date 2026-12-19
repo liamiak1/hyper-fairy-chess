@@ -16,6 +16,13 @@ interface PlacementUIProps {
   blackPiecesRemaining: number;
   redPiecesRemaining?: number;
   bluePiecesRemaining?: number;
+  /** Shows the auto-place button when given. */
+  onAutoPlace?: () => void;
+  autoPlaceLabel?: string;
+  autoPlaceTitle?: string;
+  autoPlaceDisabled?: boolean;
+  /** Highlights the button (e.g. online auto mode is switched on). */
+  autoPlaceActive?: boolean;
 }
 
 export function PlacementUI({
@@ -28,6 +35,11 @@ export function PlacementUI({
   blackPiecesRemaining,
   redPiecesRemaining,
   bluePiecesRemaining,
+  onAutoPlace,
+  autoPlaceLabel = '🎲 Auto-place my pieces',
+  autoPlaceTitle = 'Place all your remaining pieces on random valid squares',
+  autoPlaceDisabled = false,
+  autoPlaceActive = false,
 }: PlacementUIProps) {
   // Group pieces by tier
   const piecesByTier = groupPiecesByTier(piecesToPlace);
@@ -53,6 +65,18 @@ export function PlacementUI({
       <div className="placement-instructions">
         Select a piece, then click on the board to place it
       </div>
+
+      {onAutoPlace && (
+        <button
+          type="button"
+          className={`auto-place-btn ${autoPlaceActive ? 'active' : ''}`}
+          onClick={onAutoPlace}
+          disabled={autoPlaceDisabled}
+          title={autoPlaceTitle}
+        >
+          {autoPlaceLabel}
+        </button>
+      )}
 
       {/* Your pieces */}
       <div className="pieces-section your-pieces">

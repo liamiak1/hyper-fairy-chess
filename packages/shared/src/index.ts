@@ -6,6 +6,7 @@ export * from './game/board/topology';
 export * from './game/board/moveGeneration';
 export * from './game/rules/draft';
 export * from './game/rules/placement';
+export * from './game/rules/autoPlacement';
 export * from './game/rules/moveExecution';
 export * from './game/rules/checkDetection';
 export * from './game/rules/gameEndDetection';

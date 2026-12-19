@@ -88,6 +88,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     // Placement actions
     selectPieceToPlace,
     placePiece,
+    autoPlace,
 
     // Draft actions
     startDraft,
@@ -198,6 +199,9 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
             blackPiecesRemaining={placementState.blackPiecesToPlace.length}
             redPiecesRemaining={placementState.redPiecesToPlace?.length}
             bluePiecesRemaining={placementState.bluePiecesToPlace?.length}
+            onAutoPlace={autoPlace}
+            autoPlaceLabel={`🎲 Auto-place ${placementState.currentPlacer}'s pieces`}
+            autoPlaceDisabled={aiColor === placementState.currentPlacer || piecesToPlace.length === 0}
           />
         )}
       </div>
