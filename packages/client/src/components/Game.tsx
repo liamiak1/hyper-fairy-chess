@@ -10,6 +10,8 @@ import { PIECE_BY_ID, getCheckmatedKingSquares, getHopThreatSquares } from '@hyp
 import { Board } from './Board';
 import { GameInfo } from './GameInfo';
 import { PromotionDialog } from './PromotionDialog';
+import { SameForOthersBanner } from './SameForOthers';
+import { colorName } from './ArmySelector';
 import { PlacementUI } from './PlacementUI';
 import { SetupScreen } from './SetupScreen';
 import { DraftUI } from './DraftUI';
@@ -89,6 +91,8 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     selectPieceToPlace,
     placePiece,
     autoPlace,
+    samePlacementOffer,
+    respondSamePlacement,
 
     // Draft actions
     startDraft,
@@ -96,6 +100,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     removeFromDraft,
     loadDraft,
     confirmDraft,
+    sameArmyRecipients,
     acknowledgeHandoff,
 
     isCheck,
@@ -153,6 +158,8 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
         onAddPiece={addToDraft}
         onRemovePiece={removeFromDraft}
         onLoadArmy={loadDraft}
+        sameArmyRecipients={sameArmyRecipients}
+        aiColor={aiColor}
         onConfirmDraft={confirmDraft}
       />
     );
@@ -214,6 +221,20 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
             onAutoPlace={autoPlace}
             autoPlaceLabel={`🎲 Auto-place ${placementState.currentPlacer}'s pieces`}
             autoPlaceDisabled={aiColor === placementState.currentPlacer || piecesToPlace.length === 0}
+            sameOption={
+              samePlacementOffer && (
+                <SameForOthersBanner
+                  buttons={[
+                    { label: '👥 Same placement', primary: true, onClick: () => respondSamePlacement(true) },
+                    { label: 'No, place their own', onClick: () => respondSamePlacement(false) },
+                  ]}
+                >
+                  {colorName(samePlacementOffer.from)} was placed at random. Give{' '}
+                  {samePlacementOffer.to.map((c) => (c === aiColor ? 'the AI' : colorName(c))).join(' and ')} the
+                  same placement?
+                </SameForOthersBanner>
+              )
+            }
           />
         )}
       </div>

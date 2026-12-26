@@ -463,7 +463,7 @@ export function isPlacementComplete(state: PlacementState): boolean {
 }
 
 /** Get all colors participating in placement */
-function getPlacementColors(state: PlacementState): PlayerColor[] {
+export function getPlacementColors(state: PlacementState): PlayerColor[] {
   const colors: PlayerColor[] = ['white', 'black'];
   if (state.redPiecesToPlace !== undefined) colors.push('red');
   if (state.bluePiecesToPlace !== undefined) colors.push('blue');

@@ -2,7 +2,7 @@
  * Blind Placement UI - simultaneous hidden placement phase
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { PieceInstance, PlayerColor, Position, BoardSize, PieceTier, PieceType, BoardState } from '@hyper-fairy-chess/shared';
 import { BOARD_CONFIGS, PIECE_BY_ID, getPlacementZones, getValidPlacementSquares, planAutoPlacement } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
@@ -30,6 +30,8 @@ interface BlindPlacementUIProps {
   onCancelReady: () => void;
   onPieceRightClick?: (pieceTypeId: string, color: PlayerColor, x: number, y: number) => void;
   roomCode: string;
+  /** The "same placement" option; told whether this player auto-placed. */
+  sameOption?: (autoPlaced: boolean) => ReactNode;
 }
 
 export function BlindPlacementUI({
@@ -46,8 +48,10 @@ export function BlindPlacementUI({
   onCancelReady,
   onPieceRightClick,
   roomCode,
+  sameOption,
 }: BlindPlacementUIProps) {
   const [selectedPiece, setSelectedPiece] = useState<PieceInstance | null>(null);
+  const [autoPlaced, setAutoPlaced] = useState(false);
   const [pieceInfo, setPieceInfo] = useState<PieceInfoState | null>(null);
 
   const opponentColor = playerColor === 'white' ? 'black' : 'white';
@@ -151,6 +155,7 @@ export function BlindPlacementUI({
     } as BoardState;
     const { steps } = planAutoPlacement(board, piecesToPlace, playerColor, boardSize);
     setSelectedPiece(null);
+    setAutoPlaced(true);
     for (const step of steps) onPlacePiece(step.pieceId, step.position);
   };
 
@@ -218,6 +223,8 @@ export function BlindPlacementUI({
         {/* Right Panel - My Pieces */}
         <div className="my-pieces-panel">
           <h3>My Pieces</h3>
+
+          {sameOption?.(autoPlaced)}
 
           {!myReady ? (
             <>

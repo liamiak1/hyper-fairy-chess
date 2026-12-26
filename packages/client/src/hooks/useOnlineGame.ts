@@ -13,6 +13,7 @@ import type {
   PlayerInfo,
   RoomSettings,
   DraftPick,
+  SameOffer,
   PlacementState,
   ServerToClientMessage,
   GameState,
@@ -76,6 +77,10 @@ export interface OnlineGameState {
   // Game
   gameState: GameState | null;
 
+  // Open offer to play the same random army or placement
+  sameOffer: SameOffer | null;
+  sameOfferDeclined: boolean; // the opponent turned down our last one
+
   // Draw offer
   drawOfferedBy: PlayerColor | null;
 
@@ -118,6 +123,8 @@ const initialState: OnlineGameState = {
   myReady: false,
   opponentBlindReady: false,
   gameState: null,
+  sameOffer: null,
+  sameOfferDeclined: false,
   drawOfferedBy: null,
   error: null,
   opponentStatus: null,
@@ -277,6 +284,8 @@ export function useOnlineGame() {
           myPlacedPieces: [],
           myReady: false,
           opponentBlindReady: false,
+          sameOffer: null,
+          sameOfferDeclined: false,
         }));
         break;
 
@@ -465,10 +474,21 @@ export function useOnlineGame() {
           myPlacedPieces: message.blindPlacementState?.myPlacedPieces || [],
           myReady: message.blindPlacementState?.myReady || false,
           opponentBlindReady: message.blindPlacementState?.opponentReady || false,
+          sameOffer: message.sameOffer ?? null,
+          sameOfferDeclined: false,
           error: null, // Clear any previous errors on successful reconnect
         }));
         break;
       }
+
+      case 'SAME_OFFER':
+        setState(prev => ({
+          ...prev,
+          sameOffer: message.offer,
+          sameOfferDeclined:
+            message.declinedBy !== undefined && message.declinedBy !== prev.playerColor,
+        }));
+        break;
 
       case 'DRAW_OFFERED':
         setState(prev => ({
@@ -521,6 +541,8 @@ export function useOnlineGame() {
           eloUpdate: null,
           rematchProposedBy: null,
           myRematchProposed: false,
+          sameOffer: null,
+          sameOfferDeclined: false,
           drawOfferedBy: null,
         }));
         break;
@@ -653,6 +675,14 @@ export function useOnlineGame() {
     });
   }, [sendMessage]);
 
+  const offerSame = useCallback((kind: SameOffer['kind'], draft?: DraftPick[]) => {
+    sendMessage({ type: 'OFFER_SAME', timestamp: Date.now(), kind, draft });
+  }, [sendMessage]);
+
+  const respondSame = useCallback((accept: boolean) => {
+    sendMessage({ type: 'RESPOND_SAME', timestamp: Date.now(), accept });
+  }, [sendMessage]);
+
   const reconnect = useCallback(() => {
     const roomCode = localStorage.getItem('hfc_roomCode');
     const playerId = localStorage.getItem('hfc_playerId');
@@ -698,6 +728,8 @@ export function useOnlineGame() {
       resign,
       offerDraw,
       respondDraw,
+      offerSame,
+      respondSame,
       reconnect,
       proposeRematch,
       clearError,

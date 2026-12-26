@@ -47,7 +47,9 @@ export interface ArmySelectorProps {
   onAdd: (pieceType: PieceType) => void;
   onRemove: (pieceTypeId: string) => void;
   /** Replace the whole draft (loading a saved army, or a random one). */
-  onReplace: (draft: PlayerDraft) => void;
+  onReplace: (draft: PlayerDraft, isRandom?: boolean) => void;
+  /** Rendered after the Random Army button. */
+  footerExtra?: ReactNode;
   /** Rendered under the title row: a timer, opponent status, builder settings… */
   headerExtra?: ReactNode;
   /** Show the Armies (save/load) menu. Default true. */
@@ -85,6 +87,7 @@ export function ArmySelector({
   onReplace,
   headerExtra,
   showSavedArmies = true,
+  footerExtra,
   actions,
   footerMessage,
   layout = 'page',
@@ -213,10 +216,16 @@ export function ArmySelector({
                 boardSize={boardSize}
                 disabled={locked}
                 currentDraft={draft}
-                onLoad={onReplace}
+                onLoad={(loaded) => onReplace(loaded)}
               />
             )}
-            <RandomArmyButton budget={budget} boardSize={boardSize} disabled={locked} onGenerate={onReplace} />
+            <RandomArmyButton
+              budget={budget}
+              boardSize={boardSize}
+              disabled={locked}
+              onGenerate={(random) => onReplace(random, true)}
+            />
+            {footerExtra}
           </div>
           <div className="as-footer-actions">{actions}</div>
         </div>

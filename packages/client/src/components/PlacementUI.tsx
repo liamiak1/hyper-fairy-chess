@@ -2,6 +2,7 @@
  * Placement UI - piece selection panel for placement phase
  */
 
+import type { ReactNode } from 'react';
 import type { PieceInstance, PlayerColor, PieceTier } from '@hyper-fairy-chess/shared';
 import { PIECE_BY_ID, getFullDescription } from '@hyper-fairy-chess/shared';
 import './PlacementUI.css';
@@ -23,6 +24,8 @@ interface PlacementUIProps {
   autoPlaceDisabled?: boolean;
   /** Highlights the button (e.g. online auto mode is switched on). */
   autoPlaceActive?: boolean;
+  /** Rendered under the auto-place button: the "same placement" option. */
+  sameOption?: ReactNode;
 }
 
 export function PlacementUI({
@@ -40,6 +43,7 @@ export function PlacementUI({
   autoPlaceTitle = 'Place all your remaining pieces on random valid squares',
   autoPlaceDisabled = false,
   autoPlaceActive = false,
+  sameOption,
 }: PlacementUIProps) {
   // Group pieces by tier
   const piecesByTier = groupPiecesByTier(piecesToPlace);
@@ -77,6 +81,8 @@ export function PlacementUI({
           {autoPlaceLabel}
         </button>
       )}
+
+      {sameOption}
 
       {/* Your pieces */}
       <div className="pieces-section your-pieces">

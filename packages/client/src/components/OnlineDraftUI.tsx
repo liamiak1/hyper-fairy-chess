@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import type { PlayerColor, BoardSize, DraftPick, PlayerDraft, PieceType } from '@hyper-fairy-chess/shared';
+import type { PlayerColor, BoardSize, DraftPick, PlayerDraft, PieceType, SameOffer } from '@hyper-fairy-chess/shared';
 import {
   createEmptyDraft,
   addPieceToDraft,
@@ -14,8 +14,12 @@ import {
   PIECE_BY_ID,
 } from '@hyper-fairy-chess/shared';
 import { ArmySelector, colorName } from './ArmySelector';
+import { OnlineSameOffer } from './SameForOthers';
 import './OnlineDraftUI.css';
 
+function toPicks(draft: PlayerDraft): DraftPick[] {
+  return draft.selections.map(({ pieceTypeId, count }) => ({ pieceTypeId, count }));
+}
 
 interface OnlineDraftUIProps {
   playerColor: PlayerColor;
@@ -28,6 +32,10 @@ interface OnlineDraftUIProps {
   blackDraft: DraftPick[] | null;
   onSubmitDraft: (draft: DraftPick[]) => void;
   onRetractDraft: () => void;
+  sameOffer: SameOffer | null;
+  sameOfferDeclined: boolean;
+  onOfferSame: (draft: DraftPick[]) => void;
+  onRespondSame: (accept: boolean) => void;
 }
 
 export function OnlineDraftUI({
@@ -41,7 +49,13 @@ export function OnlineDraftUI({
   blackDraft,
   onSubmitDraft,
   onRetractDraft,
+  sameOffer,
+  sameOfferDeclined,
+  onOfferSame,
+  onRespondSame,
 }: OnlineDraftUIProps) {
+  // A random army can be offered to the opponent until it is changed
+  const [randomDraft, setRandomDraft] = useState<PlayerDraft | null>(null);
   const [draft, setDraft] = useState<PlayerDraft>(createEmptyDraft());
   const [isLocked, setIsLocked] = useState(false);
 
@@ -67,10 +81,7 @@ export function OnlineDraftUI({
     if (isLocked) return;
 
     // Convert PlayerDraft to DraftPick[]
-    const draftPicks: DraftPick[] = draft.selections.map(s => ({
-      pieceTypeId: s.pieceTypeId,
-      count: s.count,
-    }));
+    const draftPicks = toPicks(draft);
 
     console.log('[OnlineDraftUI] Lock-in clicked - budget prop:', budget, 'budgetSpent:', draft.budgetSpent);
     console.log('[OnlineDraftUI] Submitting draft picks:', draftPicks);
@@ -120,8 +131,13 @@ export function OnlineDraftUI({
       locked={isLocked}
       onAdd={handleAddPiece}
       onRemove={handleRemovePiece}
-      onReplace={(newDraft) => !isLocked && setDraft(newDraft)}
+      onReplace={(newDraft, isRandom) => {
+        if (isLocked) return;
+        setRandomDraft(isRandom ? newDraft : null);
+        setDraft(newDraft);
+      }}
       headerExtra={
+        <>
         <div className="draft-status-row">
           {timeRemaining !== null && (
             <div className={`timer ${timeRemaining <= 30 ? 'warning' : ''}`}>
@@ -136,6 +152,16 @@ export function OnlineDraftUI({
             )}
           </div>
         </div>
+        <OnlineSameOffer
+          kind="army"
+          playerColor={playerColor}
+          offer={sameOffer}
+          declined={sameOfferDeclined}
+          canOffer={!isLocked && draft === randomDraft}
+          onOffer={() => onOfferSame(toPicks(draft))}
+          onRespond={onRespondSame}
+        />
+        </>
       }
       actions={
         <>

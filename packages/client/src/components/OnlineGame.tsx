@@ -14,6 +14,7 @@ interface SpecialCaptureTarget {
 import {
   BOARD_CONFIGS,
   planAutoPlacement,
+  isSameArmy,
   getPlacementZones,
   getValidPlacementSquares,
   generateLegalMoves,
@@ -38,6 +39,7 @@ import { OnlineDraftUI } from './OnlineDraftUI';
 import { Board } from './Board';
 import { GameInfo } from './GameInfo';
 import { PromotionDialog } from './PromotionDialog';
+import { OnlineSameOffer } from './SameForOthers';
 import { PlacementUI } from './PlacementUI';
 import { BlindPlacementUI } from './BlindPlacementUI';
 import { OpponentPiecesPanel } from './OpponentPiecesPanel';
@@ -302,9 +304,26 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
         blackDraft={state.blackDraft}
         onSubmitDraft={actions.submitDraft}
         onRetractDraft={actions.retractDraft}
+        sameOffer={state.sameOffer}
+        sameOfferDeclined={state.sameOfferDeclined}
+        onOfferSame={(draft) => actions.offerSame('army', draft)}
+        onRespondSame={actions.respondSame}
       />
     );
   }
+
+  // Placement: offer the opponent the same random placement, or answer theirs
+  const sameOption = (canOffer: boolean) => (
+    <OnlineSameOffer
+      kind="placement"
+      playerColor={state.playerColor!}
+      offer={state.sameOffer}
+      declined={state.sameOfferDeclined}
+      canOffer={canOffer}
+      onOffer={() => actions.offerSame('placement')}
+      onRespond={actions.respondSame}
+    />
+  );
 
   // Blind Placement phase
   if (state.phase === 'placement' && state.placementState && state.blindMode) {
@@ -330,6 +349,9 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
         onCancelReady={actions.cancelBlindReady}
         onPieceRightClick={handlePieceRightClick}
         roomCode={state.roomCode!}
+        sameOption={(autoPlaced) =>
+          sameOption(autoPlaced && isSameArmy([...myPieces, ...state.myPlacedPieces], opponentArmy))
+        }
       />
     );
   }
@@ -343,6 +365,11 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
     const opponentPieces = state.playerColor === 'white'
       ? state.placementState.blackPiecesToPlace
       : state.placementState.whitePiecesToPlace;
+
+    const armyOf = (color: PlayerColor) => [
+      ...(state.gameState?.board.pieces.filter((p) => p.owner === color) ?? []),
+      ...(color === state.playerColor ? myPieces : opponentPieces),
+    ];
 
     const handlePlacementClick = (position: Position) => {
       if (!isMyTurn || !selectedPieceToPlace) return;
@@ -440,6 +467,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
             autoPlaceLabel={autoPlaceOn ? '🎲 Auto-placing on your turns (click to stop)' : '🎲 Auto-place my pieces'}
             autoPlaceTitle="Place your remaining pieces on random valid squares, one each time it's your turn"
             autoPlaceDisabled={myPieces.length === 0}
+            sameOption={sameOption(autoPlaceOn && isSameArmy(armyOf('white'), armyOf('black')))}
           />
         </div>
 

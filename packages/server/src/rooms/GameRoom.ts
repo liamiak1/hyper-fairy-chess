@@ -17,6 +17,7 @@ import type {
   GameOverMessage,
   SyncStateMessage,
   DraftPick,
+  SameOffer,
 } from '@hyper-fairy-chess/shared';
 import type {
   GameState,
@@ -37,6 +38,9 @@ import {
   isHerald,
   getHeraldActualPosition,
   getPawnSwapPosition,
+  copyPlacement,
+  isSameArmy,
+  planAutoPlacement,
 } from '@hyper-fairy-chess/shared';
 import { PIECE_BY_ID } from '@hyper-fairy-chess/shared';
 import {
@@ -100,6 +104,9 @@ export class GameRoom {
 
   // Draw offer state
   private drawOffer: PlayerColor | null = null;
+
+  // Open offer to play the same random army or placement
+  private sameOffer: SameOffer | null = null;
 
   // Rematch state - tracks which players want a rematch
   private rematchProposals: Set<PlayerColor> = new Set();
@@ -477,6 +484,7 @@ export class GameRoom {
   }
 
   private completeDraft(): void {
+    this.clearSameOffer();
     if (this.draftTimer) {
       clearTimeout(this.draftTimer);
       this.draftTimer = null;
@@ -976,10 +984,126 @@ export class GameRoom {
   }
 
   // =========================================================================
+  // Same random army / placement for both players
+  // =========================================================================
+
+  /** Offer the opponent the same army (`draftPicks`), or the same placement. */
+  offerSame(
+    playerId: string,
+    kind: SameOffer['kind'],
+    draftPicks?: DraftPick[]
+  ): { success: boolean; error?: string } {
+    const color = this.players.get(playerId)?.color;
+    if (!color) return { success: false, error: 'Player not found' };
+    if (this.sameOffer) return { success: false, error: 'There is already an open offer' };
+
+    if (kind === 'army') {
+      if (this.phase !== 'drafting' || (this.whiteDraft && this.blackDraft)) {
+        return { success: false, error: 'Not in draft phase' };
+      }
+      if (!Array.isArray(draftPicks)) return { success: false, error: 'Invalid draft' };
+      const draft = this.convertDraftPicksToPlayerDraft(draftPicks);
+      const validation = validateDraft(draft, this.settings.budget, this.settings.boardSize);
+      if (!validation.valid) return { success: false, error: validation.errors.join(', ') };
+      this.sameOffer = { kind, from: color, draft: this.convertPlayerDraftToDraftPicks(draft) };
+    } else if (kind === 'placement') {
+      if (this.phase !== 'placement') return { success: false, error: 'Not in placement phase' };
+      if (!isSameArmy(this.getArmy('white'), this.getArmy('black'))) {
+        return { success: false, error: 'Both armies must be the same' };
+      }
+      this.sameOffer = { kind, from: color };
+    } else {
+      return { success: false, error: 'Unknown offer' };
+    }
+
+    this.lastActivity = Date.now();
+    this.broadcast({ type: 'SAME_OFFER', timestamp: Date.now(), offer: this.sameOffer });
+    return { success: true };
+  }
+
+  /** Accept or decline the opponent's offer. Declining your own withdraws it. */
+  respondToSameOffer(playerId: string, accept: boolean): void {
+    const color = this.players.get(playerId)?.color;
+    const offer = this.sameOffer;
+    if (!color || !offer) return;
+
+    if (!accept) {
+      this.clearSameOffer(color === offer.from ? undefined : color);
+      return;
+    }
+    if (color === offer.from) return;
+
+    this.lastActivity = Date.now();
+    if (offer.kind === 'army') {
+      this.whiteDraft = this.convertDraftPicksToPlayerDraft(offer.draft);
+      this.blackDraft = this.convertDraftPicksToPlayerDraft(offer.draft);
+      this.completeDraft();
+    } else {
+      this.completeSamePlacement(offer.from, color);
+    }
+  }
+
+  private clearSameOffer(declinedBy?: PlayerColor): void {
+    if (!this.sameOffer) return;
+    this.sameOffer = null;
+    this.broadcast({ type: 'SAME_OFFER', timestamp: Date.now(), offer: null, declinedBy });
+  }
+
+  /** Pieces a player has placed so far, in either placement mode. */
+  private getPlacedPieces(color: PlayerColor): PieceInstance[] {
+    if (this.placementState?.mode === 'blind') {
+      return Array.from(this.blindPlacements.get(color)?.values() ?? []).map(
+        ({ piece, position }) => ({ ...piece, position })
+      );
+    }
+    return this.gameState?.board.pieces.filter((p) => p.owner === color) ?? [];
+  }
+
+  private getUnplacedPieces(color: PlayerColor): PieceInstance[] {
+    if (!this.placementState) return [];
+    return color === 'white'
+      ? this.placementState.whitePiecesToPlace
+      : this.placementState.blackPiecesToPlace;
+  }
+
+  private getArmy(color: PlayerColor): PieceInstance[] {
+    return [...this.getPlacedPieces(color), ...this.getUnplacedPieces(color)];
+  }
+
+  /**
+   * Finish `from`'s placement at random, give `to` the same one, and start.
+   */
+  private completeSamePlacement(from: PlayerColor, to: PlayerColor): void {
+    if (this.phase !== 'placement' || !this.placementState || !this.gameState) return;
+
+    const { boardSize } = this.settings;
+    const { dimensions } = this.gameState.board;
+    const start = createBoardState(dimensions, this.getPlacedPieces(from));
+    const remaining = this.getUnplacedPieces(from);
+    const plan = planAutoPlacement(start, remaining, from, boardSize);
+    const board =
+      plan.steps.length === remaining.length
+        ? copyPlacement(plan.board, from, to, this.getArmy(to), boardSize)
+        : null;
+    if (!board) {
+      this.clearSameOffer();
+      return;
+    }
+
+    this.gameState.board = board;
+    this.placementState.whitePiecesToPlace = [];
+    this.placementState.blackPiecesToPlace = [];
+    this.blindPlacements.clear();
+    this.blindReady.clear();
+    this.startPlay();
+  }
+
+  // =========================================================================
   // Play Phase
   // =========================================================================
 
   private startPlay(): void {
+    this.clearSameOffer();
     this.phase = 'playing';
 
     if (this.gameState) {
@@ -1435,6 +1559,7 @@ export class GameRoom {
         timeRemaining: this.draftDeadline ? Math.max(0, (this.draftDeadline - Date.now()) / 1000) : 0,
       } : undefined,
       blindPlacementState,
+      sameOffer: this.sameOffer ?? undefined,
     };
   }
 

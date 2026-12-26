@@ -63,6 +63,8 @@ import {
   createThreePlayerPlacementState,
   applyPlacementClick,
   planAutoPlacement,
+  copyPlacement,
+  getSamePlacementRecipients,
 } from '@hyper-fairy-chess/shared';
 
 // =============================================================================
@@ -123,13 +125,18 @@ export interface UseChessGameReturn {
   placePiece: (position: Position) => void;
   /** Auto-place the current placer's remaining pieces on random valid squares. */
   autoPlace: () => void;
+  /** After a random placement: who (`to`) could be given the same one as `from`. */
+  samePlacementOffer: SamePlacementOffer | null;
+  respondSamePlacement: (accept: boolean) => void;
 
   // Draft actions
   startDraft: (budget: number) => void;
   addToDraft: (pieceType: PieceType) => void;
   removeFromDraft: (pieceTypeId: string) => void;
   loadDraft: (draft: PlayerDraft) => void;
-  confirmDraft: () => void;
+  confirmDraft: (sameForOthers?: boolean) => void;
+  /** Who would also get this army if it is confirmed for everyone. */
+  sameArmyRecipients: PlayerColor[];
   acknowledgeHandoff: () => void;
 
   // Undo
@@ -144,6 +151,11 @@ export interface UseChessGameReturn {
   result: GameResult | null;
   resultDescription: string | null;
   currentTurn: PlayerColor;
+}
+
+export interface SamePlacementOffer {
+  from: PlayerColor;
+  to: PlayerColor[];
 }
 
 // =============================================================================
@@ -193,6 +205,7 @@ export function useChessGame(
   const [promotionPending, setPromotionPending] = useState<PromotionPending | null>(null);
 
   // Placement state
+  const [samePlacementOffer, setSamePlacementOffer] = useState<SamePlacementOffer | null>(null);
   const [placementState, setPlacementState] = useState<PlacementState | null>(null);
 
   // Undo history - stores previous game states
@@ -512,6 +525,7 @@ export function useChessGame(
    * Reset the game
    */
   const resetGame = useCallback(() => {
+    setSamePlacementOffer(null);
     if (mode === 'draft') {
       if (is4Player) {
         setGameState({ ...createFourPlayerGameState(0), phase: 'setup' as const });
@@ -604,9 +618,6 @@ export function useChessGame(
   );
 
   /**
-   * Place the selected piece on the board
-   */
-  /**
    * Record that `placer` has placed the pieces in `placedIds`, now standing on
    * `newBoard`: drop them from the to-place list, pass the turn to the next
    * player with pieces left, and start play once everyone is done.
@@ -614,14 +625,19 @@ export function useChessGame(
   const commitPlacement = useCallback(
     (newBoard: BoardState, placedIds: Set<string>, placer: PlayerColor) => {
       if (!placementState) return;
-      const remove = (list: PieceInstance[] | undefined, color: PlayerColor) =>
-        color === placer && list ? list.filter((p) => !placedIds.has(p.id)) : list;
+      const remove = (list: PieceInstance[] | undefined) => list?.filter((p) => !placedIds.has(p.id));
+
+      // Placing a piece of your own turns down an offer of the same placement
+      setSamePlacementOffer((offer) => {
+        const to = offer?.to.filter((c) => c !== placer) ?? [];
+        return offer && to.length > 0 ? { ...offer, to } : null;
+      });
 
       const lists = {
-        whitePiecesToPlace: remove(placementState.whitePiecesToPlace, 'white')!,
-        blackPiecesToPlace: remove(placementState.blackPiecesToPlace, 'black')!,
-        redPiecesToPlace: remove(placementState.redPiecesToPlace, 'red'),
-        bluePiecesToPlace: remove(placementState.bluePiecesToPlace, 'blue'),
+        whitePiecesToPlace: remove(placementState.whitePiecesToPlace)!,
+        blackPiecesToPlace: remove(placementState.blackPiecesToPlace)!,
+        redPiecesToPlace: remove(placementState.redPiecesToPlace),
+        bluePiecesToPlace: remove(placementState.bluePiecesToPlace),
       };
       const updatedPlacementState: PlacementState = {
         ...placementState,
@@ -685,7 +701,36 @@ export function useChessGame(
     const plan = planAutoPlacement(gameState.board, pieces, placer, gameState.boardSize);
     if (plan.steps.length === 0) return;
     commitPlacement(plan.board, new Set(plan.steps.map((st) => st.pieceId)), placer);
+
+    if (plan.steps.length < pieces.length) return;
+    const to = getSamePlacementRecipients(plan.board, placementState, placer, gameState.boardSize);
+    if (to.length > 0) setSamePlacementOffer({ from: placer, to });
   }, [placementState, gameState, aiColor, commitPlacement]);
+
+  /**
+   * Answer the offer made after a random placement: give everyone in it the
+   * same placement, or let them place their own.
+   */
+  const respondSamePlacement = useCallback(
+    (accept: boolean) => {
+      if (!samePlacementOffer || !placementState) return;
+      setSamePlacementOffer(null);
+      if (!accept) return;
+
+      const { from, to } = samePlacementOffer;
+      const placedIds = new Set<string>();
+      let board = gameState.board;
+      for (const color of to) {
+        const remaining = getPiecesToPlace(placementState, color);
+        const next = copyPlacement(board, from, color, remaining, gameState.boardSize);
+        if (!next) continue;
+        board = next;
+        remaining.forEach((p) => placedIds.add(p.id));
+      }
+      commitPlacement(board, placedIds, placementState.currentPlacer);
+    },
+    [samePlacementOffer, placementState, gameState, commitPlacement]
+  );
 
   // ==========================================================================
   // Draft Actions
@@ -767,64 +812,61 @@ export function useChessGame(
     [currentDrafter]
   );
 
+  /** Everyone still to draft after the current player, and the AI, which won't mind. */
+  const sameArmyRecipients = useMemo(
+    () =>
+      draftOrder.filter(
+        (c, i) => c !== currentDrafter && (i > draftOrder.indexOf(currentDrafter) || c === aiColor)
+      ),
+    [draftOrder, currentDrafter, aiColor]
+  );
+
   /**
-   * Confirm the current player's draft
+   * Confirm the current player's draft. With `sameForOthers`, everyone still
+   * to draft gets the same army and placement starts straight away.
    */
-  const confirmDraft = useCallback(() => {
-    if (isMultiplayer) {
-      const idx = draftOrder.indexOf(currentDrafter);
-      if (idx < draftOrder.length - 1) {
+  const confirmDraft = useCallback(
+    (sameForOthers = false) => {
+      const drafts: Record<PlayerColor, PlayerDraft | null> = {
+        white: whiteDraft,
+        blue: blueDraft,
+        black: blackDraft,
+        red: redDraft,
+      };
+      if (sameForOthers) {
+        for (const color of sameArmyRecipients) drafts[color] = drafts[currentDrafter];
+      } else if (currentDrafter !== draftOrder[draftOrder.length - 1]) {
         setShowHandoff(true);
         return;
       }
 
-      // Everyone has drafted → move to placement
+      // Everyone has an army → move to placement
+      const { white, blue, black, red } = drafts;
       resetDraftPieceIdCounter();
-      let newPlacementState = null;
+      let newPlacementState: PlacementState | null = null;
       if (is4Player) {
-        if (whiteDraft && blueDraft && blackDraft && redDraft) {
-          newPlacementState = createFourPlayerPlacementState(
-            whiteDraft, blueDraft, blackDraft, redDraft
-          );
+        if (white && blue && black && red) {
+          newPlacementState = createFourPlayerPlacementState(white, blue, black, red);
         }
-      } else if (whiteDraft && blackDraft && redDraft) {
-        newPlacementState = createThreePlayerPlacementState(
-          whiteDraft, blackDraft, redDraft
-        );
+      } else if (isMultiplayer) {
+        if (white && black && red) newPlacementState = createThreePlayerPlacementState(white, black, red);
+      } else if (white && black) {
+        newPlacementState = createPlacementStateFromDrafts(white, black);
       }
+      if (!newPlacementState) return;
 
-      if (newPlacementState) {
-        setPlacementState(newPlacementState);
-        setGameState((prev) => ({
-          ...prev,
-          phase: 'placement',
-          currentTurn: 'white',
-        }));
-        setWhiteDraft(null);
-        setBlackDraft(null);
-        setRedDraft(null);
-        setBlueDraft(null);
-      }
-      return;
-    }
-    // 2-player
-    if (currentDrafter === 'white') {
-      setShowHandoff(true);
-    } else {
-      if (whiteDraft && blackDraft) {
-        resetDraftPieceIdCounter();
-        const newPlacementState = createPlacementStateFromDrafts(whiteDraft, blackDraft);
-        setPlacementState(newPlacementState);
-        setGameState((prev) => ({
-          ...prev,
-          phase: 'placement',
-          currentTurn: 'white',
-        }));
-        setWhiteDraft(null);
-        setBlackDraft(null);
-      }
-    }
-  }, [isMultiplayer, is4Player, draftOrder, currentDrafter, whiteDraft, blueDraft, blackDraft, redDraft]);
+      setPlacementState(newPlacementState);
+      setGameState((prev) => ({ ...prev, phase: 'placement', currentTurn: 'white' }));
+      setWhiteDraft(null);
+      setBlackDraft(null);
+      setRedDraft(null);
+      setBlueDraft(null);
+    },
+    [
+      isMultiplayer, is4Player, draftOrder, currentDrafter, sameArmyRecipients,
+      whiteDraft, blueDraft, blackDraft, redDraft,
+    ]
+  );
 
   /**
    * Acknowledge handoff and start next player's draft
@@ -901,6 +943,8 @@ export function useChessGame(
   useEffect(() => {
     if (!aiColor || !isPlacementPhase || !placementState) return;
     if (placementState.currentPlacer !== aiColor) return;
+    // Wait while the player decides whether the AI gets the same placement
+    if (samePlacementOffer?.to.includes(aiColor)) return;
 
     const piecesLeft = aiColor === 'white'
       ? placementState.whitePiecesToPlace
@@ -1019,7 +1063,7 @@ export function useChessGame(
     }, 80);
 
     return () => clearTimeout(t);
-  }, [aiColor, isPlacementPhase, placementState, gameState]);
+  }, [aiColor, isPlacementPhase, placementState, gameState, samePlacementOffer]);
 
   // Effect E — AI play moves
   useEffect(() => {
@@ -1112,6 +1156,8 @@ export function useChessGame(
     selectPieceToPlace,
     placePiece,
     autoPlace,
+    samePlacementOffer,
+    respondSamePlacement,
 
     // Draft actions
     startDraft,
@@ -1119,6 +1165,7 @@ export function useChessGame(
     removeFromDraft,
     loadDraft,
     confirmDraft,
+    sameArmyRecipients,
     acknowledgeHandoff,
 
     isCheck: gameState.inCheck !== null,

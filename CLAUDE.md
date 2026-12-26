@@ -92,12 +92,12 @@ cd packages/client && npx vitest run
 
 ### Current Test Coverage
 Run `npx pnpm -r run test` for the live count — don't maintain a table here, it drifts.
-Covered today: shared (`draft`, `boardUtils`, `types`, `checkers`, `specialMoves`,
-`threePlayer/adjacency`) and client (`sessionStorage`).
+Covered today: shared game rules (including `specialCaptures`, `samePlacement`), client
+utils and `useChessGame`, and the server's `GameRoom` same-army/same-placement offers.
 
-**Gap: the server has no tests.** `packages/server` holds the authoritative game
+**Gap: most of the server has no tests.** `packages/server` holds the authoritative game
 logic for online play (`GameRoom.ts`), ELO, and auth. New server code should come
-with tests and a `test` script.
+with tests (`cd packages/server && npx vitest run`).
 
 ## CI
 `.github/workflows/ci.yml` runs typecheck + tests + build on every push and PR.

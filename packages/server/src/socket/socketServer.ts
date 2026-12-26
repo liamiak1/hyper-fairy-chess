@@ -14,6 +14,8 @@ import type {
   MakeMoveMessage,
   ReconnectMessage,
   RespondDrawMessage,
+  OfferSameMessage,
+  RespondSameMessage,
   RoomCreatedMessage,
   RoomJoinedMessage,
   PlayerJoinedMessage,
@@ -163,6 +165,14 @@ function handleMessage(
 
     case 'RESPOND_DRAW':
       handleRespondDraw(socket, msg as RespondDrawMessage, roomManager, state);
+      break;
+
+    case 'OFFER_SAME':
+      handleOfferSame(socket, msg as OfferSameMessage, roomManager, state);
+      break;
+
+    case 'RESPOND_SAME':
+      handleRespondSame(msg as RespondSameMessage, roomManager, state);
       break;
 
     case 'PROPOSE_REMATCH':
@@ -541,6 +551,37 @@ function handleRespondDraw(
   if (!room) return;
 
   room.handleRespondDraw(state.playerId, msg.accept);
+}
+
+function handleOfferSame(
+  socket: Socket,
+  msg: OfferSameMessage,
+  roomManager: RoomManager,
+  state: SocketState
+): void {
+  if (!state.roomCode || !state.playerId) return;
+
+  const room = roomManager.getRoom(state.roomCode);
+  if (!room) return;
+
+  const result = room.offerSame(state.playerId, msg.kind, msg.draft);
+  if (!result.success) {
+    socket.emit('message', {
+      type: 'ROOM_ERROR',
+      timestamp: Date.now(),
+      error: 'INVALID_CODE',
+      message: result.error || 'Could not make that offer',
+    } as RoomErrorMessage);
+  }
+}
+
+function handleRespondSame(
+  msg: RespondSameMessage,
+  roomManager: RoomManager,
+  state: SocketState
+): void {
+  if (!state.roomCode || !state.playerId) return;
+  roomManager.getRoom(state.roomCode)?.respondToSameOffer(state.playerId, msg.accept === true);
 }
 
 function handleProposeRematch(

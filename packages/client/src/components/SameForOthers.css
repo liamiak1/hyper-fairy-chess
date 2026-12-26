@@ -1,0 +1,49 @@
+.same-for-others {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #6c5ce7;
+  border-radius: 6px;
+  background: #1e1e3a;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.same-for-others-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.same-for-others button {
+  padding: 6px 12px;
+  border: 1px solid #6c5ce7;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.same-for-others button:hover {
+  background: rgba(108, 92, 231, 0.35);
+}
+
+.same-for-others button.primary {
+  background: #6c5ce7;
+  font-weight: 600;
+}
+
+/* Tick box in the draft footer */
+.same-army-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  cursor: pointer;
+}

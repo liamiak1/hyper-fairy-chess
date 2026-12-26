@@ -413,6 +413,7 @@ export interface SyncStateMessage extends ServerMessage {
     myReady: boolean;
     opponentReady: boolean;
   };
+  sameOffer?: SameOffer;
 }
 
 export interface GameStartMessage extends ServerMessage {
@@ -460,6 +461,38 @@ export interface RematchStartMessage extends ServerMessage {
 }
 
 // =============================================================================
+// Offering the opponent the same random army or placement
+// =============================================================================
+
+/**
+ * An open offer. An army offer shows the army; a placement offer deliberately
+ * doesn't say where the pieces are, as blind placements are secret.
+ */
+export type SameOffer =
+  | { kind: 'army'; from: PlayerColor; draft: DraftPick[] }
+  | { kind: 'placement'; from: PlayerColor };
+
+// Client -> Server
+export interface OfferSameMessage extends ClientMessage {
+  type: 'OFFER_SAME';
+  kind: SameOffer['kind'];
+  draft?: DraftPick[]; // for an army
+}
+
+// Client -> Server: answer the opponent's offer, or (accept: false) withdraw your own
+export interface RespondSameMessage extends ClientMessage {
+  type: 'RESPOND_SAME';
+  accept: boolean;
+}
+
+// Server -> Client: the offer now open, or null once it is answered or lapses
+export interface SameOfferMessage extends ServerMessage {
+  type: 'SAME_OFFER';
+  offer: SameOffer | null;
+  declinedBy?: PlayerColor;
+}
+
+// =============================================================================
 // Union Types for Message Handling
 // =============================================================================
 
@@ -481,6 +514,8 @@ export type ClientToServerMessage =
   | ResignMessage
   | ReconnectMessage
   | PingMessage
+  | OfferSameMessage
+  | RespondSameMessage
   | ProposeRematchMessage;
 
 export type ServerToClientMessage =
@@ -515,6 +550,7 @@ export type ServerToClientMessage =
   | SyncStateMessage
   | PlayerDisconnectedMessage
   | PongMessage
+  | SameOfferMessage
   | RematchProposedMessage
   | RematchStartMessage
   | LobbyListMessage
