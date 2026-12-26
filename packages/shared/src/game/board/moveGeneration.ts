@@ -1056,8 +1056,9 @@ function exploreLongLeaperJumpPath(
       if (enemyType?.canBeCaptured === false) break;
 
       // Check if there's a square beyond to potentially land on or continue jumping
-      const beyondPos = stepPositionFrom(nextPos, walked, geometryOf(board));
-      if (!beyondPos) break;
+      const beyond = stepPosition(nextPos, walked!.dx, walked!.dy, geometryOf(board));
+      if (!beyond) break;
+      const beyondPos = beyond.pos;
 
       // Can only continue if beyond is empty or another enemy (for chain jumps)
       if (hasFriendlyPiece(board, beyondPos, chameleon.owner)) break;
@@ -1078,8 +1079,9 @@ function exploreLongLeaperJumpPath(
             visited.add(posKey);
           }
         }
-        // Continue exploring from landing position for more jumps or slides
-        exploreLongLeaperJumpPath(board, chameleon, beyondPos, dir, newJumpedPieces, positions, visited);
+        // Continue exploring from landing position for more jumps or slides, in
+        // the direction we landed in (crossing the 3-player fold turns it)
+        exploreLongLeaperJumpPath(board, chameleon, beyondPos, beyond, newJumpedPieces, positions, visited);
       }
       // Note: If beyondPos has another enemy (two adjacent enemies), we're blocked.
       // Long Leaper requires empty landing square after each jump - can't chain through adjacent enemies.
@@ -1145,6 +1147,8 @@ function exploreCheckersJumpPath(
     // Get the enemy piece
     const enemyPiece = getPieceAt(board, enemyPos);
     if (!enemyPiece) continue;
+    // Each piece can be jumped once; without this the chain jumps back and forth forever
+    if (jumpedPieces.some((p) => p.id === enemyPiece.id)) continue;
 
     const enemyType = PIECE_BY_ID[enemyPiece.typeId];
     // Can't jump over uncapturable pieces
@@ -1450,41 +1454,14 @@ function getChameleonCannonCapturePositions(
 ): Position[] {
   if (!chameleon.position || !cannon.position) return [];
 
-  // Check if chameleon and cannon are on the same orthogonal line
-  const dx = fileToIndex(cannon.position.file) - fileToIndex(chameleon.position.file);
-  const dy = cannon.position.rank - chameleon.position.rank;
-
-  // Must be orthogonal (same file or same rank, but not same square)
-  if ((dx !== 0 && dy !== 0) || (dx === 0 && dy === 0)) return [];
-
-  const stepX = dx === 0 ? 0 : dx > 0 ? 1 : -1;
-  const stepY = dy === 0 ? 0 : dy > 0 ? 1 : -1;
-
-  // Count pieces between chameleon and cannon - need exactly one (the screen)
-  let piecesInBetween = 0;
-  let cursor: Step = { pos: chameleon.position, dx: stepX, dy: stepY };
-
-  while (true) {
-    const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-    const nextPos = walked ? walked.pos : null;
-    if (!nextPos) return [];
-
-    // Reached cannon position - check if we had exactly one screen piece
-    if (nextPos.file === cannon.position.file && nextPos.rank === cannon.position.rank) {
-      if (piecesInBetween === 1) {
-        return [cannon.position]; // Valid cannon-capture!
-      }
-      return [];
-    }
-
-    // Count pieces in between
-    if (!isSquareEmpty(board, nextPos)) {
-      piecesInBetween++;
-      if (piecesInBetween > 1) return []; // Too many pieces, can't cannon-capture
-    }
-
-    cursor = walked!;
-  }
+  const target = positionToString(cannon.position);
+  const attacked = hopAttacks(
+    board,
+    chameleon.position,
+    chameleon.owner,
+    getDirectionVectors('orthogonal')
+  );
+  return attacked.some((pos) => positionToString(pos) === target) ? [cannon.position] : [];
 }
 
 /**
@@ -1696,38 +1673,6 @@ function canChameleonCaptureWithSpecial(
       return false;
     }
 
-    case 'cannon-move': {
-      // Cannon captures by hopping over exactly one piece (screen) to hit target
-      const dx = fileToIndex(enemy.position.file) - fileToIndex(chameleon.position.file);
-      const dy = enemy.position.rank - chameleon.position.rank;
-
-      // Must be orthogonal (cannon moves like rook)
-      if (dx !== 0 && dy !== 0) return false;
-
-      const stepX = dx === 0 ? 0 : dx > 0 ? 1 : -1;
-      const stepY = dy === 0 ? 0 : dy > 0 ? 1 : -1;
-
-      // Count pieces between chameleon and enemy (need exactly one screen)
-      let piecesInBetween = 0;
-      let cursor: Step = { pos: chameleon.position, dx: stepX, dy: stepY };
-      while (true) {
-        const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-        const nextPos = walked ? walked.pos : null;
-        if (!nextPos) return false;
-
-        // Reached enemy position
-        if (nextPos.file === enemy.position.file && nextPos.rank === enemy.position.rank) {
-          return piecesInBetween === 1; // Must have exactly one screen piece
-        }
-
-        if (!isSquareEmpty(board, nextPos)) {
-          piecesInBetween++;
-          if (piecesInBetween > 1) return false; // Too many pieces
-        }
-        cursor = walked!;
-      }
-    }
-
     case 'bounce': {
       // Chameleon can capture via bounce movement (like Pontiff)
       const enemyKey = `${enemy.position.file}${enemy.position.rank}`;
@@ -1907,8 +1852,9 @@ function generateLongLeapInDirection(
       }
 
       // Check the square beyond for landing
-      const landingPos = stepPositionFrom(nextPos, walked, geometryOf(board));
-      if (!landingPos) break; // No landing square - can't jump
+      const landing = stepPosition(nextPos, walked!.dx, walked!.dy, geometryOf(board));
+      if (!landing) break; // No landing square - can't jump
+      const landingPos = landing.pos;
 
       // Can only land on empty square
       if (!isSquareEmpty(board, landingPos)) break;
@@ -1920,8 +1866,9 @@ function generateLongLeapInDirection(
       }
 
       // After landing, we can potentially continue jumping in the same direction
-      // (multiple captures in one move)
-      generateLongLeapInDirection(board, piece, landingPos, dir, moves, visited, true);
+      // (multiple captures in one move). Use the direction we landed in: crossing
+      // the 3-player fold turns it, and the old one would jump straight back.
+      generateLongLeapInDirection(board, piece, landingPos, landing, moves, visited, true);
 
       // Can't continue past a jump in this iteration
       break;
@@ -2275,11 +2222,7 @@ export function getHopThreatSquares(board: BoardState, piece: PieceInstance): Po
   return all.filter((pos) => isSquareEmpty(board, pos));
 }
 
-/**
- * Every square a Cannon or Vao attacks: the empty squares beyond its screen,
- * and the first piece after them if it is a capturable enemy. The squares it
- * can merely slide to are not attacked.
- */
+/** Every square a Cannon or Vao attacks; see hopAttacks. Empty for other pieces. */
 function hopAttacksOneWay(board: BoardState, piece: PieceInstance): Position[] {
   if (!piece.position || piece.isFrozen || !isPlayerActive(board, piece.owner)) return [];
 
@@ -2289,14 +2232,29 @@ function hopAttacksOneWay(board: BoardState, piece: PieceInstance): Position[] {
     ...(special.includes('vao') ? getDirectionVectors('diagonal') : []),
   ];
 
+  return hopAttacks(board, piece.position, piece.owner, dirs);
+}
+
+/**
+ * Squares attacked by hopping over exactly one piece (the screen) in the given
+ * directions: the empty squares beyond the screen, and the first piece after
+ * them if it is a capturable enemy. Squares before the screen, which a Cannon
+ * can merely slide to, are not attacked.
+ */
+function hopAttacks(
+  board: BoardState,
+  from: Position,
+  owner: PlayerColor,
+  dirs: { dx: number; dy: number }[]
+): Position[] {
   const attacked: Position[] = [];
   for (const dir of dirs) {
     let foundScreen = false;
-    for (const { pos } of walkDirection(piece.position, dir.dx, dir.dy, geometryOf(board))) {
+    for (const { pos } of walkDirection(from, dir.dx, dir.dy, geometryOf(board))) {
       if (isSquareEmpty(board, pos)) {
         if (foundScreen) attacked.push(pos);
       } else if (foundScreen) {
-        if (hasCapturableEnemyPiece(board, pos, piece.owner)) attacked.push(pos);
+        if (hasCapturableEnemyPiece(board, pos, owner)) attacked.push(pos);
         break;
       } else if (isUnjumpable(board, pos)) {
         break; // A Fool can't be hopped over
