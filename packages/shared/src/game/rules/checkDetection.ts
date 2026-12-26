@@ -2,28 +2,39 @@
  * Check detection and legal move filtering
  */
 
-import type { Position, BoardState, PieceInstance, PlayerColor, File, Rank } from '../types';
+import type { Position, BoardState, PieceInstance, PlayerColor, Rank } from '../types';
 import { positionToString } from '../types';
-import type { Step } from '../board/topology';
 import { PIECE_BY_ID } from '../pieces/pieceDefinitions';
 import {
   getKing,
   getAllPieces,
   cloneBoardState,
   createPositionMap,
+  getOpponentColor,
   getOpponentColors,
   getPieceAt,
-  areAdjacent,
-  fileToIndex,
-  offsetPosition,
+  hasCapturableEnemyPiece,
+  isPlayerActive,
   isSquareEmpty,
-  stepPosition,
-  stepPositionFrom,
-  geometryOf,
-  expandLeapOffset,
-  leapDestination,
+  withCentreAlternate,
 } from '../board/boardUtils';
-import { getAttackedSquares, generatePseudoLegalMoves, diagonalTwoStepSquares } from '../board/moveGeneration';
+import {
+  getAttackedSquares,
+  getChameleonCapturePositions,
+  generatePseudoLegalMoves,
+} from '../board/moveGeneration';
+import type { Capture, Jump } from '../board/specialCaptures';
+import {
+  capturesInclude,
+  chameleonJumps,
+  checkersDirections,
+  checkersJumps,
+  getBoxerCaptures,
+  getCoordinatorCaptures,
+  getThiefCapture,
+  getWithdrawerCapture,
+  longLeapJumps,
+} from '../board/specialCaptures';
 import { updateFrozenStates } from './freeze';
 
 // =============================================================================
@@ -31,449 +42,104 @@ import { updateFrozenStates } from './freeze';
 // =============================================================================
 
 /**
- * Check if a Coordinator can capture the target position after any of its moves
- * Coordinator captures at (friendly king's file, coord's rank) and (coord's file, friendly king's rank)
+ * The board with something to capture on `targetPos`, seen from `attacker`.
+ * Asking about an empty square (as castling does) means "could a piece standing
+ * here be captured?", so a stand-in is put there. Null if the square holds a
+ * piece the attacker can't capture.
  */
-function canCoordinatorThreaten(
+function boardWithTarget(
   board: BoardState,
-  coordinator: PieceInstance,
+  attacker: PieceInstance,
   targetPos: Position
-): boolean {
-  if (!coordinator.position || coordinator.isFrozen) return false;
+): BoardState | null {
+  if (hasCapturableEnemyPiece(board, targetPos, attacker.owner)) return board;
+  if (!isSquareEmpty(board, targetPos)) return null;
 
-  const friendlyKing = getKing(board, coordinator.owner);
-  if (!friendlyKing?.position) return false;
-
-  // Get all positions the coordinator can move to
-  const moves = generatePseudoLegalMoves(board, coordinator, null);
-
-  for (const move of moves) {
-    // Check position 1: King's file, Coordinator's new rank
-    if (friendlyKing.position.file === targetPos.file && move.rank === targetPos.rank) {
-      return true;
-    }
-    // Check position 2: Coordinator's new file, King's rank
-    if (move.file === targetPos.file && friendlyKing.position.rank === targetPos.rank) {
-      return true;
-    }
-  }
-
-  return false;
+  const standIn: PieceInstance = {
+    id: 'check-detection-stand-in',
+    typeId: 'pawn',
+    owner: getOpponentColors(board, attacker.owner)[0] ?? getOpponentColor(attacker.owner),
+    position: targetPos,
+    hasMoved: true,
+    isFrozen: false,
+  };
+  const positionMap = new Map(board.positionMap);
+  positionMap.set(positionToString(targetPos), standIn.id);
+  return { ...board, pieces: [...board.pieces, standIn], positionMap };
 }
 
 /**
- * Check if a Boxer can capture the target position after any of its moves
- * Boxer captures enemies that are "boxed in" - orthogonally adjacent with friendly piece on opposite side
- */
-function canBoxerThreaten(
-  board: BoardState,
-  boxer: PieceInstance,
-  targetPos: Position
-): boolean {
-  if (!boxer.position || boxer.isFrozen) return false;
-
-  const files: File[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
-  const moves = generatePseudoLegalMoves(board, boxer, null);
-
-  for (const boxerNewPos of moves) {
-    const boxerFileIndex = files.indexOf(boxerNewPos.file);
-    const targetFileIndex = files.indexOf(targetPos.file);
-
-    // Check if target would be orthogonally adjacent to boxer's new position
-    const dx = targetFileIndex - boxerFileIndex;
-    const dy = targetPos.rank - boxerNewPos.rank;
-
-    // Must be orthogonally adjacent (not diagonal)
-    if (!((Math.abs(dx) === 1 && dy === 0) || (dx === 0 && Math.abs(dy) === 1))) {
-      continue;
-    }
-
-    // Check if there's a friendly piece on the opposite side of the target
-    const oppositeFileIndex = targetFileIndex + dx;
-    const oppositeRank = targetPos.rank + dy;
-
-    if (oppositeFileIndex < 0 || oppositeFileIndex >= files.length) continue;
-    if (oppositeRank < 1 || oppositeRank > geometryOf(board).ranks) continue;
-
-    const oppositePos: Position = {
-      file: files[oppositeFileIndex],
-      rank: oppositeRank as Rank,
-    };
-
-    // Simulate the board after boxer moves
-    const pieceAtOpposite = getPieceAt(board, oppositePos);
-    // The boxer itself could be at the opposite position before moving
-    if (pieceAtOpposite && pieceAtOpposite.owner === boxer.owner && pieceAtOpposite.id !== boxer.id) {
-      return true;
-    }
-    // Or the boxer moves to complete the box from the other side
-    if (boxer.position.file === oppositePos.file && boxer.position.rank === oppositePos.rank) {
-      // Boxer is currently at opposite - but it's moving away, so this doesn't count
-      continue;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Check if a Withdrawer can capture the target position
- * Withdrawer captures by moving away from an adjacent enemy
- */
-function canWithdrawerThreaten(
-  board: BoardState,
-  withdrawer: PieceInstance,
-  targetPos: Position
-): boolean {
-  if (!withdrawer.position || withdrawer.isFrozen) return false;
-
-  // Withdrawer must be adjacent to the target to threaten it
-  if (!areAdjacent(withdrawer.position, targetPos)) return false;
-
-  // Calculate direction from target to withdrawer
-  const dx = fileToIndex(withdrawer.position.file) - fileToIndex(targetPos.file);
-  const dy = withdrawer.position.rank - targetPos.rank;
-
-  // Withdrawer threatens if it can move in the same direction (away from target)
-  // Check if there's a valid square in that direction
-  const moves = generatePseudoLegalMoves(board, withdrawer, null);
-
-  for (const move of moves) {
-    const moveDx = fileToIndex(move.file) - fileToIndex(withdrawer.position.file);
-    const moveDy = move.rank - withdrawer.position.rank;
-
-    // Move must be in the same direction as dx, dy (moving away from target)
-    if (Math.sign(moveDx) === Math.sign(dx) && Math.sign(moveDy) === Math.sign(dy)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Check if a Thief can capture the target position
- * Thief jumps 2 squares and captures the piece on the square past where it lands
- */
-function canThiefThreaten(
-  board: BoardState,
-  thief: PieceInstance,
-  targetPos: Position
-): boolean {
-  if (!thief.position || thief.isFrozen) return false;
-
-  const moves = generatePseudoLegalMoves(board, thief, null);
-
-  for (const move of moves) {
-    // Calculate direction of movement
-    const dx = fileToIndex(move.file) - fileToIndex(thief.position.file);
-    const dy = move.rank - thief.position.rank;
-
-    // Normalize to get step direction
-    const stepX = dx === 0 ? 0 : dx / Math.abs(dx);
-    const stepY = dy === 0 ? 0 : dy / Math.abs(dy);
-
-    // The capture position is one more step past the landing
-    const capturePos = offsetPosition(move, stepX, stepY, geometryOf(board));
-    if (!capturePos) continue;
-
-    if (capturePos.file === targetPos.file && capturePos.rank === targetPos.rank) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Check if a Long Leaper can capture the target position
- * Long Leaper captures by jumping over pieces (like checkers)
- */
-function canLongLeaperThreaten(
-  board: BoardState,
-  longLeaper: PieceInstance,
-  targetPos: Position
-): boolean {
-  if (!longLeaper.position || longLeaper.isFrozen) return false;
-
-  // Check if Long Leaper can jump over the target
-  // The target must be in a straight line from the Long Leaper
-  const dx = fileToIndex(targetPos.file) - fileToIndex(longLeaper.position.file);
-  const dy = targetPos.rank - longLeaper.position.rank;
-
-  // Must be in a straight line (orthogonal or diagonal)
-  if (dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy)) {
-    return false;
-  }
-
-  // Must not be the same square
-  if (dx === 0 && dy === 0) {
-    return false;
-  }
-
-  const stepX = dx === 0 ? 0 : dx / Math.abs(dx);
-  const stepY = dy === 0 ? 0 : dy / Math.abs(dy);
-
-  // Check that path to target is clear
-  let cursor: Step = { pos: longLeaper.position, dx: stepX, dy: stepY };
-  while (true) {
-    const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-    if (!walked) return false;
-    cursor = walked;
-    if (!cursor.pos) return false;
-
-    if (cursor.pos.file === targetPos.file && cursor.pos.rank === targetPos.rank) {
-      // Reached the target - now check if we can land past it
-      const landingPos = stepPositionFrom(cursor.pos, walked, geometryOf(board));
-      if (landingPos && isSquareEmpty(board, landingPos)) {
-        return true;
-      }
-      return false;
-    }
-
-    // Path must be clear before reaching target
-    if (!isSquareEmpty(board, cursor.pos)) {
-      return false;
-    }
-  }
-}
-
-/**
- * Check if a Chameleon can capture the target position
- * Chameleon captures using the target piece's own capture method
- */
-function canChameleonThreaten(
-  board: BoardState,
-  chameleon: PieceInstance,
-  targetPos: Position
-): boolean {
-  if (!chameleon.position || chameleon.isFrozen) return false;
-
-  // Get the piece at target position
-  const targetPiece = getPieceAt(board, targetPos);
-  if (!targetPiece) return false;
-
-  const targetType = PIECE_BY_ID[targetPiece.typeId];
-  if (!targetType || !targetType.canBeCaptured) return false;
-
-  // Check if chameleon can reach the target using the target's capture method
-  // For standard displacement captures, check if chameleon can reach using target's movement
-
-  // Check target's movement patterns
-  // Slides
-  for (const slideDir of targetType.movement.slides) {
-    if (canReachBySlide(board, chameleon.position, targetPos, slideDir as 'orthogonal' | 'diagonal' | 'all', chameleon.owner)) {
-      return true;
-    }
-  }
-
-  // Leaps
-  for (const leap of targetType.movement.leaps) {
-    if (canReachByLeap(board, chameleon.position, targetPos, leap)) {
-      return true;
-    }
-  }
-
-  // Special movements (king-one-square, pawn captures, etc.)
-  for (const special of targetType.movement.special) {
-    if (canChameleonReachWithSpecial(board, chameleon, targetPos, special)) {
-      return true;
-    }
-  }
-
-  // Check if chameleon can capture via long-leaper-style jump (if any long leaper in path)
-  if (canChameleonCaptureLongLeaperStyle(board, chameleon, targetPos)) {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Check if chameleon can reach target using a special movement pattern
- */
-function canChameleonReachWithSpecial(
-  board: BoardState,
-  chameleon: PieceInstance,
-  targetPos: Position,
-  special: string
-): boolean {
-  if (!chameleon.position) return false;
-
-  const dx = fileToIndex(targetPos.file) - fileToIndex(chameleon.position.file);
-  const dy = targetPos.rank - chameleon.position.rank;
-
-  switch (special) {
-    case 'king-one-square':
-      // Can capture if adjacent
-      return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0);
-
-    case 'pawn-capture-diagonal': {
-      // Chameleon captures like the target pawn would capture
-      // A pawn captures diagonally forward, so chameleon must approach from those squares
-      const targetPiece = getPieceAt(board, targetPos);
-      if (!targetPiece) return false;
-      const pawnDir = targetPiece.owner === 'white' ? 1 : -1;
-      // Chameleon must be on a square the pawn could capture (diagonal forward from pawn's perspective)
-      return Math.abs(dx) === 1 && dy === pawnDir;
-    }
-
-    case 'inquisitor-diagonal': {
-      // 1-2 squares diagonally, no jumping
-      return diagonalTwoStepSquares(board, chameleon.position).some(
-        (sq) => sq.file === targetPos.file && sq.rank === targetPos.rank
-      );
-    }
-
-    case 'herald-orthogonal': {
-      // Exactly 2 squares orthogonally with clear path
-      if (!((Math.abs(dx) === 2 && dy === 0) || (dx === 0 && Math.abs(dy) === 2))) {
-        return false;
-      }
-      // Check intermediate square is empty
-      const midX = dx === 0 ? 0 : dx / 2;
-      const midY = dy === 0 ? 0 : dy / 2;
-      const midPos = offsetPosition(chameleon.position, midX, midY, geometryOf(board));
-      return midPos !== null && isSquareEmpty(board, midPos);
-    }
-
-    default:
-      return false;
-  }
-}
-
-/**
- * Check if chameleon can capture target via long-leaper-style jump
- * (jumping over any enemy piece where at least one is a long leaper)
- */
-function canChameleonCaptureLongLeaperStyle(
-  board: BoardState,
-  chameleon: PieceInstance,
-  targetPos: Position
-): boolean {
-  if (!chameleon.position) return false;
-
-  const dx = fileToIndex(targetPos.file) - fileToIndex(chameleon.position.file);
-  const dy = targetPos.rank - chameleon.position.rank;
-
-  // Must be in a straight line
-  if (dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy)) {
-    return false;
-  }
-
-  const distance = Math.max(Math.abs(dx), Math.abs(dy));
-  if (distance < 2) return false; // Need at least 2 squares for a jump
-
-  const stepX = dx === 0 ? 0 : dx / Math.abs(dx);
-  const stepY = dy === 0 ? 0 : dy / Math.abs(dy);
-
-  // Walk the path and check for long leapers
-  let hasLongLeaper = false;
-  let cursor: Step = { pos: chameleon.position, dx: stepX, dy: stepY };
-
-  for (let i = 0; i < distance - 1; i++) {
-    const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-    if (!walked) return false;
-    cursor = walked;
-    if (!cursor.pos) return false;
-
-    const piece = getPieceAt(board, cursor.pos);
-    if (piece) {
-      if (piece.owner === chameleon.owner) return false; // Blocked by friendly
-      const pieceType = PIECE_BY_ID[piece.typeId];
-      if (pieceType?.captureType === 'long-leap') {
-        hasLongLeaper = true;
-      }
-      // Any enemy piece can be jumped over if there's a long leaper in the path
-    }
-  }
-
-  return hasLongLeaper;
-}
-
-/**
- * Check if position A can reach position B by sliding
- */
-function canReachBySlide(
-  board: BoardState,
-  from: Position,
-  to: Position,
-  direction: 'orthogonal' | 'diagonal' | 'all',
-  _friendlyColor: PlayerColor
-): boolean {
-  const dx = fileToIndex(to.file) - fileToIndex(from.file);
-  const dy = to.rank - from.rank;
-
-  // Check if direction matches
-  const isDiagonal = dx !== 0 && dy !== 0 && Math.abs(dx) === Math.abs(dy);
-  const isOrthogonal = (dx === 0) !== (dy === 0);
-
-  if (direction === 'diagonal' && !isDiagonal) return false;
-  if (direction === 'orthogonal' && !isOrthogonal) return false;
-  if (direction === 'all' && !isDiagonal && !isOrthogonal) return false;
-
-  // Check path is clear
-  const stepX = dx === 0 ? 0 : dx / Math.abs(dx);
-  const stepY = dy === 0 ? 0 : dy / Math.abs(dy);
-  const distance = Math.max(Math.abs(dx), Math.abs(dy));
-
-  let cursor: Step = { pos: from, dx: stepX, dy: stepY };
-  for (let i = 0; i < distance - 1; i++) {
-    const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-    if (!walked) return false;
-    cursor = walked;
-    if (!cursor.pos) return false;
-    if (!isSquareEmpty(board, cursor.pos)) return false;
-  }
-
-  return true;
-}
-
-/**
- * Check if position A can reach position B by leap
- */
-function canReachByLeap(
-  board: BoardState,
-  from: Position,
-  to: Position,
-  leap: { dx: number; dy: number; symmetric: boolean }
-): boolean {
-  // Walk the leap on the real topology (so it works across the 3-player fold),
-  // and respect Fools, which cannot be jumped over.
-  for (const offset of expandLeapOffset(leap)) {
-    const target = leapDestination(board, from, offset.dx, offset.dy);
-    if (target && target.file === to.file && target.rank === to.rank) return true;
-  }
-  return false;
-}
-
-/**
- * Check if a piece with special capture can threaten the target position
+ * Check if a piece with special capture can threaten the target position.
+ *
+ * Asks the capture rules themselves what each move would take, so a King is in
+ * check exactly when it could be captured.
  */
 function canSpecialCaptureThreaten(
   board: BoardState,
   piece: PieceInstance,
   targetPos: Position
 ): boolean {
-  const pieceType = PIECE_BY_ID[piece.typeId];
-  if (!pieceType) return false;
+  const captureType = PIECE_BY_ID[piece.typeId]?.captureType;
+  if (!captureType || !SPECIAL_CAPTURE_TYPES.has(captureType)) return false;
+  if (!piece.position || piece.isFrozen || !isPlayerActive(board, piece.owner)) return false;
 
-  switch (pieceType.captureType) {
+  const from = piece.position;
+  const { owner } = piece;
+  const view = boardWithTarget(board, piece, targetPos);
+  if (!view) return false;
+
+  const jumpsOver = (jumps: Jump[]) => jumps.some((j) => capturesInclude(j.captured, targetPos));
+  const someMove = (captures: (to: Position) => (Capture | null)[]) =>
+    generatePseudoLegalMoves(view, piece, null).some((to) =>
+      capturesInclude(captures(to), targetPos)
+    );
+
+  switch (captureType) {
     case 'coordinator':
-      return canCoordinatorThreaten(board, piece, targetPos);
+      return someMove((to) => getCoordinatorCaptures(view, owner, to));
     case 'boxer':
-      return canBoxerThreaten(board, piece, targetPos);
+      return someMove((to) => getBoxerCaptures(view, owner, to));
     case 'withdrawal':
-      return canWithdrawerThreaten(board, piece, targetPos);
+      return someMove((to) => [getWithdrawerCapture(view, owner, from, to)]);
     case 'thief':
-      return canThiefThreaten(board, piece, targetPos);
+      return someMove((to) => [getThiefCapture(view, owner, from, to)]);
     case 'long-leap':
-      return canLongLeaperThreaten(board, piece, targetPos);
+      return jumpsOver(longLeapJumps(view, from, owner));
+    case 'checkers':
+      return jumpsOver(checkersJumps(view, from, owner, checkersDirections(view, piece, from)));
     case 'chameleon':
-      return canChameleonThreaten(board, piece, targetPos);
+      return canChameleonThreaten(board, piece, from, targetPos);
     default:
       return false;
   }
+}
+
+const SPECIAL_CAPTURE_TYPES = new Set([
+  'coordinator', 'boxer', 'withdrawal', 'thief', 'long-leap', 'checkers', 'chameleon',
+]);
+
+/**
+ * How the Chameleon captures depends on what it is capturing, so it threatens
+ * only occupied squares.
+ */
+function canChameleonThreaten(
+  board: BoardState,
+  chameleon: PieceInstance,
+  from: Position,
+  targetPos: Position
+): boolean {
+  const target = getPieceAt(board, targetPos);
+  const targetType = target ? PIECE_BY_ID[target.typeId] : undefined;
+  if (!target || !targetType || !targetType.canBeCaptured) return false;
+
+  const alt = withCentreAlternate(board);
+  for (const view of alt ? [board, alt] : [board]) {
+    const landings = getChameleonCapturePositions(view, chameleon, target, targetType);
+    if (landings.some((pos) => positionToString(pos) === positionToString(targetPos))) return true;
+  }
+  return chameleonJumps(board, from, chameleon.owner).some((j) =>
+    capturesInclude(j.captured, targetPos)
+  );
 }
 
 // =============================================================================
@@ -663,7 +329,7 @@ export function filterLegalMoves(
       const direction = piece.owner === 'white' ? 1 : -1;
       capturePosition = {
         file: enPassantTarget.file,
-        rank: (enPassantTarget.rank - direction) as import('../types').Rank,
+        rank: (enPassantTarget.rank - direction) as Rank,
       };
     }
 

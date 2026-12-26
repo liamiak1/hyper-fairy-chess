@@ -28,7 +28,6 @@ import {
   ALL_DIRECTIONS,
   getAllPieces,
   canCaptureByDisplacement,
-  getPieceAt,
   fileToIndex,
   isPlayerActive,
   walkDirection,
@@ -41,6 +40,12 @@ import {
   leapDestination,
 } from './boardUtils';
 import type { Step } from './topology';
+import {
+  chameleonJumps,
+  checkersDirections,
+  checkersJumps,
+  longLeapJumps,
+} from './specialCaptures';
 import { positionToString } from '../types';
 
 // =============================================================================
@@ -926,23 +931,11 @@ function generateChameleonMoves(board: BoardState, piece: PieceInstance): Positi
     }
   }
 
-  // 2. Long-leaper-style captures: explore all jump paths, valid if any piece is a long leaper
-  // This must be done separately because it's path-centric, not enemy-centric
-  const longLeaperCaptures = generateAllChameleonLongLeaperCaptures(board, piece);
-  for (const pos of longLeaperCaptures) {
-    const posKey = positionToString(pos);
+  // 2. Jumping captures: over a Long Leaper in a line, or over a Checker diagonally
+  for (const { to } of chameleonJumps(board, piece.position, piece.owner)) {
+    const posKey = positionToString(to);
     if (!visited.has(posKey)) {
-      moves.push(pos);
-      visited.add(posKey);
-    }
-  }
-
-  // 2b. Checkers-style captures: diagonal jumps only, valid if any piece is a checker
-  const checkersCaptures = generateAllChameleonCheckersCaptures(board, piece);
-  for (const pos of checkersCaptures) {
-    const posKey = positionToString(pos);
-    if (!visited.has(posKey)) {
-      moves.push(pos);
+      moves.push(to);
       visited.add(posKey);
     }
   }
@@ -980,213 +973,10 @@ function generateChameleonMoves(board: BoardState, piece: PieceInstance): Positi
 }
 
 /**
- * Generate all long-leaper-style capture positions for a chameleon.
- * Explores all possible jump paths in all directions.
- * A path is valid if it includes at least one long leaper.
- */
-function generateAllChameleonLongLeaperCaptures(
-  board: BoardState,
-  chameleon: PieceInstance
-): Position[] {
-  if (!chameleon.position) return [];
-
-  const positions: Position[] = [];
-  const visited = new Set<string>();
-
-  // Check all 8 directions
-  for (const dir of ALL_DIRECTIONS) {
-    // Explore jump paths starting from chameleon's position
-    exploreLongLeaperJumpPath(board, chameleon, chameleon.position, dir, [], positions, visited);
-  }
-
-  return positions;
-}
-
-/**
- * Recursively explore jump paths for chameleon long-leaper-style captures.
- * Tracks pieces jumped over and only adds landing positions if path includes a long leaper.
- */
-function exploreLongLeaperJumpPath(
-  board: BoardState,
-  chameleon: PieceInstance,
-  fromPos: Position,
-  dir: { dx: number; dy: number },
-  jumpedPieces: PieceInstance[],
-  positions: Position[],
-  visited: Set<string>
-): void {
-  let cursor: Step = { pos: fromPos, dx: dir.dx, dy: dir.dy };
-
-  // Slide until we hit something
-  while (true) {
-    const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-    const nextPos = walked ? walked.pos : null;
-    if (!nextPos) break;
-
-    // Hit a friendly piece - stop
-    if (hasFriendlyPiece(board, nextPos, chameleon.owner)) break;
-
-    // Empty square
-    if (isSquareEmpty(board, nextPos)) {
-      // If we've jumped over at least one piece and one is a long leaper, this is a valid landing
-      if (jumpedPieces.length > 0) {
-        const hasLongLeaper = jumpedPieces.some((p) => {
-          const pType = PIECE_BY_ID[p.typeId];
-          return pType?.captureType === 'long-leap';
-        });
-        if (hasLongLeaper) {
-          const posKey = positionToString(nextPos);
-          if (!visited.has(posKey)) {
-            positions.push(nextPos);
-            visited.add(posKey);
-          }
-        }
-      }
-      cursor = walked!;
-      continue;
-    }
-
-    // Enemy piece - can we jump over it?
-    if (hasEnemyPiece(board, nextPos, chameleon.owner)) {
-      const enemyPiece = getPieceAt(board, nextPos);
-      if (!enemyPiece) break;
-
-      const enemyType = PIECE_BY_ID[enemyPiece.typeId];
-      // Can't jump over uncapturable pieces
-      if (enemyType?.canBeCaptured === false) break;
-
-      // Check if there's a square beyond to potentially land on or continue jumping
-      const beyond = stepPosition(nextPos, walked!.dx, walked!.dy, geometryOf(board));
-      if (!beyond) break;
-      const beyondPos = beyond.pos;
-
-      // Can only continue if beyond is empty or another enemy (for chain jumps)
-      if (hasFriendlyPiece(board, beyondPos, chameleon.owner)) break;
-
-      // Add this piece to our jumped list and continue exploring
-      const newJumpedPieces = [...jumpedPieces, enemyPiece];
-
-      if (isSquareEmpty(board, beyondPos)) {
-        // Can land here - check if path includes a long leaper
-        const hasLongLeaper = newJumpedPieces.some((p) => {
-          const pType = PIECE_BY_ID[p.typeId];
-          return pType?.captureType === 'long-leap';
-        });
-        if (hasLongLeaper) {
-          const posKey = positionToString(beyondPos);
-          if (!visited.has(posKey)) {
-            positions.push(beyondPos);
-            visited.add(posKey);
-          }
-        }
-        // Continue exploring from landing position for more jumps or slides, in
-        // the direction we landed in (crossing the 3-player fold turns it)
-        exploreLongLeaperJumpPath(board, chameleon, beyondPos, beyond, newJumpedPieces, positions, visited);
-      }
-      // Note: If beyondPos has another enemy (two adjacent enemies), we're blocked.
-      // Long Leaper requires empty landing square after each jump - can't chain through adjacent enemies.
-
-      break;
-    }
-
-    cursor = walked!;
-  }
-}
-
-/**
- * Generate all checkers-style capture positions for a chameleon.
- * Explores diagonal jump paths only.
- * A path is valid if it includes at least one checker or checkers-king.
- */
-function generateAllChameleonCheckersCaptures(
-  board: BoardState,
-  chameleon: PieceInstance
-): Position[] {
-  if (!chameleon.position) return [];
-
-  const positions: Position[] = [];
-  const visited = new Set<string>();
-
-  // All 4 diagonal directions
-  const diagonalDirs = [
-    { dx: -1, dy: -1 },
-    { dx: -1, dy: 1 },
-    { dx: 1, dy: -1 },
-    { dx: 1, dy: 1 },
-  ];
-
-  // Explore jump paths starting from chameleon's position
-  exploreCheckersJumpPath(board, chameleon, chameleon.position, diagonalDirs, [], positions, visited);
-
-  return positions;
-}
-
-/**
- * Recursively explore checkers-style jump paths for chameleon captures.
- * Tracks pieces jumped over and validates direction restrictions.
- * - Regular checker: only forward diagonal jumps (from the chameleon's perspective as attacker)
- * - Checkers king: any diagonal jump
- */
-function exploreCheckersJumpPath(
-  board: BoardState,
-  chameleon: PieceInstance,
-  fromPos: Position,
-  allowedDirs: { dx: number; dy: number }[],
-  jumpedPieces: PieceInstance[],
-  positions: Position[],
-  visited: Set<string>
-): void {
-  for (const dir of allowedDirs) {
-    // Position of potential enemy to jump over (must be immediately adjacent)
-    const enemyPos = offsetPosition(fromPos, dir.dx, dir.dy, geometryOf(board));
-    if (!enemyPos) continue;
-
-    // Must have an enemy piece to jump over
-    if (!hasEnemyPiece(board, enemyPos, chameleon.owner)) continue;
-
-    // Get the enemy piece
-    const enemyPiece = getPieceAt(board, enemyPos);
-    if (!enemyPiece) continue;
-    // Each piece can be jumped once; without this the chain jumps back and forth forever
-    if (jumpedPieces.some((p) => p.id === enemyPiece.id)) continue;
-
-    const enemyType = PIECE_BY_ID[enemyPiece.typeId];
-    // Can't jump over uncapturable pieces
-    if (enemyType?.canBeCaptured === false) continue;
-
-    // Position to land on (beyond the enemy)
-    const landingPos = offsetPosition(enemyPos, dir.dx, dir.dy, geometryOf(board));
-    if (!landingPos) continue;
-
-    // Landing square must be empty
-    if (!isSquareEmpty(board, landingPos)) continue;
-
-    // Check if this jump path includes at least one checker/checkers-king
-    const newJumpedPieces = [...jumpedPieces, enemyPiece];
-    const hasChecker = newJumpedPieces.some((p) => {
-      const pType = PIECE_BY_ID[p.typeId];
-      return pType?.movement.special.includes('checkers-forward') ||
-             pType?.movement.special.includes('checkers-king');
-    });
-
-    if (hasChecker) {
-      const landingKey = positionToString(landingPos);
-      if (!visited.has(landingKey)) {
-        positions.push(landingPos);
-        visited.add(landingKey);
-      }
-    }
-
-    // Continue exploring from landing position for chain captures
-    exploreCheckersJumpPath(board, chameleon, landingPos, allowedDirs, newJumpedPieces, positions, visited);
-  }
-}
-
-/**
  * Get positions where Chameleon can capture a specific enemy piece
  * using that enemy's capture method
  */
-function getChameleonCapturePositions(
+export function getChameleonCapturePositions(
   board: BoardState,
   chameleon: PieceInstance,
   enemy: PieceInstance,
@@ -1522,6 +1312,10 @@ function canReachByLeap(
   return false;
 }
 
+function isAt(a: Position | null, b: Position): boolean {
+  return a !== null && a.file === b.file && a.rank === b.rank;
+}
+
 /**
  * Check if Chameleon can capture enemy using a special movement
  */
@@ -1534,32 +1328,27 @@ function canChameleonCaptureWithSpecial(
   if (!chameleon.position || !enemy.position) return false;
 
   switch (special) {
-    case 'king-one-square': {
-      // Can capture if adjacent
-      const dx = Math.abs(fileToIndex(enemy.position.file) - fileToIndex(chameleon.position.file));
-      const dy = Math.abs(enemy.position.rank - chameleon.position.rank);
-      return dx <= 1 && dy <= 1 && (dx > 0 || dy > 0);
-    }
+    case 'king-one-square':
+      // Can capture if adjacent (following the board, so across the 3-player fold too)
+      return ALL_DIRECTIONS.some((dir) =>
+        isAt(offsetPosition(chameleon.position!, dir.dx, dir.dy, geometryOf(board)), enemy.position!)
+      );
 
+    // Captures a pawn as that pawn would capture: the Chameleon must stand on a
+    // square the pawn attacks.
     case 'pawn-capture-diagonal':
+      return getPawnAttackSquares(board, enemy).some((sq) => isAt(sq, chameleon.position!));
     case 'shogi-pawn':
-    case 'peasant-capture-forward': {
-      // Chameleon captures as the pawn would (from the pawn's perspective)
-      // The pawn captures forward-diagonally, so Chameleon must approach from behind-diagonally
-      const pawnDir = getPawnDirection(enemy.owner, enemy.position, geometryOf(board));
-      // Enemy captures diagonally forward from their perspective
-      // Chameleon must be on a square that the enemy pawn could capture
-      const dx = fileToIndex(chameleon.position.file) - fileToIndex(enemy.position.file);
-      const dy = chameleon.position.rank - enemy.position.rank;
+    case 'peasant-capture-forward':
+      return getShogiPawnAttackSquares(board, enemy).some((sq) => isAt(sq, chameleon.position!));
 
-      if (special === 'shogi-pawn' || special === 'peasant-capture-forward') {
-        // Captures forward only
-        return dx === 0 && dy === pawnDir;
-      } else {
-        // Diagonal capture
-        return Math.abs(dx) === 1 && dy === pawnDir;
-      }
-    }
+    case 'vao':
+      return hopAttacks(
+        board,
+        chameleon.position,
+        chameleon.owner,
+        getDirectionVectors('diagonal')
+      ).some((sq) => isAt(sq, enemy.position!));
 
     case 'inquisitor-diagonal': {
       // 1-2 squares diagonally, no jumping
@@ -1638,40 +1427,9 @@ function canChameleonCaptureWithSpecial(
       }
     }
 
-    case 'nightrider': {
-      // Nightrider moves in repeated knight jumps in the same direction
-      // Check if enemy is reachable by a nightrider path
-      const dx = fileToIndex(enemy.position.file) - fileToIndex(chameleon.position.file);
-      const dy = enemy.position.rank - chameleon.position.rank;
-
-      // Check all 8 knight directions
-      const knightDirs = [
-        { dx: 2, dy: 1 }, { dx: 2, dy: -1 }, { dx: -2, dy: 1 }, { dx: -2, dy: -1 },
-        { dx: 1, dy: 2 }, { dx: 1, dy: -2 }, { dx: -1, dy: 2 }, { dx: -1, dy: -2 },
-      ];
-
-      for (const dir of knightDirs) {
-        // Check if enemy is along this knight direction
-        if (dir.dx !== 0 && dir.dy !== 0) {
-          // Must be a multiple of this direction
-          if (dx % dir.dx !== 0 || dy % dir.dy !== 0) continue;
-          const mult = dx / dir.dx;
-          if (mult <= 0 || dy / dir.dy !== mult) continue;
-
-          // Check path is clear (all intermediate positions must be empty)
-          let pathClear = true;
-          for (let i = 1; i < mult; i++) {
-            const midPos = offsetPosition(chameleon.position, dir.dx * i, dir.dy * i, geometryOf(board));
-            if (!midPos || !isSquareEmpty(board, midPos)) {
-              pathClear = false;
-              break;
-            }
-          }
-          if (pathClear) return true;
-        }
-      }
-      return false;
-    }
+    case 'nightrider':
+      // Repeated knight jumps in one direction, from where the Chameleon stands
+      return generateNightriderMoves(board, chameleon).some((sq) => isAt(sq, enemy.position!));
 
     case 'bounce': {
       // Chameleon can capture via bounce movement (like Pontiff)
@@ -1789,93 +1547,7 @@ function canChameleonCaptureWithSpecial(
  */
 function generateLongLeapMoves(board: BoardState, piece: PieceInstance): Position[] {
   if (!piece.position) return [];
-
-  const moves: Position[] = [];
-  const visited = new Set<string>();
-
-  // All 8 directions (orthogonal + diagonal)
-  for (const dir of ALL_DIRECTIONS) {
-    // Generate non-capturing slides (like Queen) and capturing jumps
-    generateLongLeapInDirection(board, piece, piece.position, dir, moves, visited, false);
-  }
-
-  return moves;
-}
-
-/**
- * Recursively generate Long Leaper moves in a single direction
- * @param _hasJumped - true if we've already jumped at least one piece (capturing mode)
- */
-function generateLongLeapInDirection(
-  board: BoardState,
-  piece: PieceInstance,
-  fromPos: Position,
-  dir: { dx: number; dy: number },
-  moves: Position[],
-  visited: Set<string>,
-  _hasJumped: boolean
-): void {
-  let cursor: Step = { pos: fromPos, dx: dir.dx, dy: dir.dy };
-
-  // Slide in this direction
-  while (true) {
-    const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
-    const nextPos = walked ? walked.pos : null;
-    if (!nextPos) break;
-
-    const posKey = positionToString(nextPos);
-
-    // Hit a friendly piece - stop
-    if (hasFriendlyPiece(board, nextPos, piece.owner)) break;
-
-    // Empty square
-    if (isSquareEmpty(board, nextPos)) {
-      // If we haven't jumped yet, this is a valid non-capturing move (Queen-like slide)
-      // If we have jumped, this is a valid landing spot after a capture
-      if (!visited.has(posKey)) {
-        moves.push(nextPos);
-        visited.add(posKey);
-      }
-      cursor = walked!;
-      continue;
-    }
-
-    // Enemy piece - check if we can jump over it
-    if (hasEnemyPiece(board, nextPos, piece.owner)) {
-      // Check if the piece is capturable
-      const targetPiece = getPieceAt(board, nextPos);
-      const targetType = targetPiece ? PIECE_BY_ID[targetPiece.typeId] : null;
-
-      if (targetType?.canBeCaptured === false) {
-        // Can't jump over uncapturable pieces (Fool, Jester) - stop
-        break;
-      }
-
-      // Check the square beyond for landing
-      const landing = stepPosition(nextPos, walked!.dx, walked!.dy, geometryOf(board));
-      if (!landing) break; // No landing square - can't jump
-      const landingPos = landing.pos;
-
-      // Can only land on empty square
-      if (!isSquareEmpty(board, landingPos)) break;
-
-      const landingKey = positionToString(landingPos);
-      if (!visited.has(landingKey)) {
-        moves.push(landingPos);
-        visited.add(landingKey);
-      }
-
-      // After landing, we can potentially continue jumping in the same direction
-      // (multiple captures in one move). Use the direction we landed in: crossing
-      // the 3-player fold turns it, and the old one would jump straight back.
-      generateLongLeapInDirection(board, piece, landingPos, landing, moves, visited, true);
-
-      // Can't continue past a jump in this iteration
-      break;
-    }
-
-    cursor = walked!;
-  }
+  return unionPositions([], longLeapJumps(board, piece.position, piece.owner).map((j) => j.to));
 }
 
 // =============================================================================
@@ -1892,7 +1564,6 @@ function generateCheckersForwardMoves(board: BoardState, piece: PieceInstance): 
   if (!piece.position) return [];
 
   const moves: Position[] = [];
-  const visited = new Set<string>();
   const { dx: fdx, dy: fdy } = getForwardVector(piece.owner, piece.position, geometryOf(board));
   const perps = fdy !== 0
     ? [{ dx: -1, dy: 0 }, { dx: 1, dy: 0 }]
@@ -1912,9 +1583,7 @@ function generateCheckersForwardMoves(board: BoardState, piece: PieceInstance): 
   }
 
   // 2. Capturing moves: jump over enemy to empty square beyond (can chain)
-  generateCheckersJumps(board, piece, piece.position, forwardDiagonals, moves, visited);
-
-  return moves;
+  return unionPositions(moves, checkersJumpSquares(board, piece));
 }
 
 /**
@@ -1924,67 +1593,17 @@ function generateCheckersForwardMoves(board: BoardState, piece: PieceInstance): 
  * - Can chain multiple captures in one turn
  */
 function generateCheckersKingMoves(board: BoardState, piece: PieceInstance): Position[] {
-  if (!piece.position) return [];
-
-  const moves: Position[] = [];
-  const visited = new Set<string>();
-
-  // All 4 diagonal directions
-  const allDiagonals = [
-    { dx: -1, dy: -1 },
-    { dx: -1, dy: 1 },
-    { dx: 1, dy: -1 },
-    { dx: 1, dy: 1 },
-  ];
-
-  // 1. Non-capturing moves: 1 square diagonally (any direction)
-  // Note: This is handled by the leaps defined on CHECKERS_KING, so we don't duplicate here
-
-  // 2. Capturing moves: jump over enemy to empty square beyond (can chain)
-  generateCheckersJumps(board, piece, piece.position, allDiagonals, moves, visited);
-
-  return moves;
+  // The plain diagonal step comes from the leaps defined on CHECKERS_KING.
+  return checkersJumpSquares(board, piece);
 }
 
-/**
- * Recursively generate all possible checker-style jump captures
- * @param fromPos - Current position (may differ from piece.position during chain captures)
- * @param allowedDirections - Which diagonal directions are allowed (forward-only for regular checkers, all for king)
- */
-function generateCheckersJumps(
-  board: BoardState,
-  piece: PieceInstance,
-  fromPos: Position,
-  allowedDirections: { dx: number; dy: number }[],
-  moves: Position[],
-  visited: Set<string>
-): void {
-  for (const dir of allowedDirections) {
-    // Position of potential enemy to jump over
-    const enemyPos = offsetPosition(fromPos, dir.dx, dir.dy, geometryOf(board));
-    if (!enemyPos) continue;
-
-    // Must have a capturable enemy piece to jump over
-    if (!hasCapturableEnemyPiece(board, enemyPos, piece.owner)) continue;
-
-    // Position to land on (beyond the enemy)
-    const landingPos = offsetPosition(enemyPos, dir.dx, dir.dy, geometryOf(board));
-    if (!landingPos) continue;
-
-    // Landing square must be empty
-    if (!isSquareEmpty(board, landingPos)) continue;
-
-    const landingKey = positionToString(landingPos);
-    if (visited.has(landingKey)) continue;
-
-    // Valid jump capture!
-    moves.push(landingPos);
-    visited.add(landingKey);
-
-    // Recursively check for chain captures from the landing position
-    // Note: In traditional checkers, you can change direction during chain captures
-    generateCheckersJumps(board, piece, landingPos, allowedDirections, moves, visited);
-  }
+function checkersJumpSquares(board: BoardState, piece: PieceInstance): Position[] {
+  if (!piece.position) return [];
+  const directions = checkersDirections(board, piece, piece.position);
+  return unionPositions(
+    [],
+    checkersJumps(board, piece.position, piece.owner, directions).map((j) => j.to)
+  );
 }
 
 // =============================================================================
@@ -2353,12 +1972,12 @@ function getAttackedSquaresOneWay(
 
       case 'checkers-forward':
         // Checkers attacks by jumping diagonally forward
-        attacked.push(...getCheckersAttackSquares(board, piece, true));
+        attacked.push(...getCheckersAttackSquares(board, piece));
         break;
 
       case 'checkers-king':
         // Checkers King attacks by jumping diagonally in any direction
-        attacked.push(...getCheckersAttackSquares(board, piece, false));
+        attacked.push(...getCheckersAttackSquares(board, piece));
         break;
 
       case 'gold-general':
@@ -2421,33 +2040,17 @@ function getShogiPawnAttackSquares(board: BoardState, piece: PieceInstance): Pos
  * Get squares a Checkers piece attacks (for check detection)
  * For checkers, the "attacked" square is the position that can be JUMPED OVER (captured),
  * not the landing position. This is because checkers capture by jumping over pieces.
- * @param forwardOnly - true for regular checkers (forward diagonals only), false for checkers king (all diagonals)
  */
-function getCheckersAttackSquares(board: BoardState, piece: PieceInstance, forwardOnly: boolean): Position[] {
+function getCheckersAttackSquares(board: BoardState, piece: PieceInstance): Position[] {
   if (!piece.position) return [];
 
   const squares: Position[] = [];
-  const direction = getPawnDirection(piece.owner, piece.position, geometryOf(board));
-
-  // Diagonal directions (forward only for regular checkers, all for king)
-  const diagonals = forwardOnly
-    ? [{ dx: -1, dy: direction }, { dx: 1, dy: direction }]
-    : [{ dx: -1, dy: -1 }, { dx: -1, dy: 1 }, { dx: 1, dy: -1 }, { dx: 1, dy: 1 }];
-
-  for (const dir of diagonals) {
-    // Position that would be jumped over (this is the "attacked" position for check detection)
-    const jumpedPos = offsetPosition(piece.position, dir.dx, dir.dy, geometryOf(board));
-    if (!jumpedPos) continue;
-
-    // Position to land on (must be empty for the jump to be valid)
-    const landingPos = offsetPosition(jumpedPos, dir.dx, dir.dy, geometryOf(board));
-    if (!landingPos) continue;
-
-    // Landing square must be empty for the capture to be possible
-    if (!isSquareEmpty(board, landingPos)) continue;
-
-    // The jumped-over position is "attacked" (a piece there can be captured)
-    squares.push(jumpedPos);
+  for (const dir of checkersDirections(board, piece, piece.position)) {
+    // The square jumped over is attacked if the one beyond it is free to land on
+    const jumped = stepPosition(piece.position, dir.dx, dir.dy, geometryOf(board));
+    if (!jumped) continue;
+    const landing = stepPosition(jumped.pos, jumped.dx, jumped.dy, geometryOf(board));
+    if (landing && isSquareEmpty(board, landing.pos)) squares.push(jumped.pos);
   }
 
   return squares;

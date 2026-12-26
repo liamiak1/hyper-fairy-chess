@@ -3,6 +3,7 @@ export * from './game/types';
 export * from './game/pieces/pieceDefinitions';
 export * from './game/board/boardUtils';
 export * from './game/board/topology';
+export * from './game/board/specialCaptures';
 export * from './game/board/moveGeneration';
 export * from './game/rules/draft';
 export * from './game/rules/placement';
