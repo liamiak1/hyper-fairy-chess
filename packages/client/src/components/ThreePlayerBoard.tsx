@@ -38,6 +38,8 @@ interface ThreePlayerBoardProps {
   currentTurn?: PlayerColor;
   onPieceRightClick?: (pieceTypeId: string, color: PlayerColor, x: number, y: number) => void;
   isViewingEnemy?: boolean;
+  threatSquares?: Position[];
+  checkmatedKings?: Position[];
 }
 
 const SECTION_LABEL: Record<PlayerColor, string> = {
@@ -93,6 +95,8 @@ export function ThreePlayerBoard({
   currentTurn,
   onPieceRightClick,
   isViewingEnemy = false,
+  threatSquares = [],
+  checkmatedKings = [],
 }: ThreePlayerBoardProps) {
   const pieceMap = new Map<string, PieceInstance>();
   for (const piece of pieces) {
@@ -101,6 +105,8 @@ export function ThreePlayerBoard({
 
   const validMoveSet = new Set(validMoves.map(positionToString));
   const validPlacementSet = new Set(validPlacementSquares.map(positionToString));
+  const threatSet = new Set(threatSquares.map(positionToString));
+  const checkmatedSet = new Set(checkmatedKings.map(positionToString));
   const selectedKey = selectedSquare ? positionToString(selectedSquare) : null;
   const selectedPieceOwner = selectedKey ? pieceMap.get(selectedKey)?.owner : undefined;
 
@@ -128,6 +134,8 @@ export function ThreePlayerBoard({
       isCapture: isValidMove && piece !== undefined && piece.owner !== selectedPieceOwner,
       isSwap: isValidMove && piece !== undefined && piece.owner === selectedPieceOwner,
       isSpecialCaptureTarget: specialCaptureSet.has(cell.key),
+      isThreat: threatSet.has(cell.key),
+      isCheckmated: checkmatedSet.has(cell.key),
     };
   });
 
@@ -136,14 +144,14 @@ export function ThreePlayerBoard({
       <svg className="tp-svg" viewBox="-112 -102 224 204" role="img" aria-label="Three-player board">
         {/* Squares: fill colour and all the mouse handling */}
         <g>
-          {cells.map(({ cell, piece, isValidMove, isSelected, isLastMove }) => (
+          {cells.map(({ cell, piece, isValidMove, isSelected, isLastMove, isCheckmated }) => (
             <polygon
               key={cell.key}
               points={cell.pointsAttr}
               className={[
                 'tp-square',
                 (cell.local + cell.rank) % 2 === 1 ? 'light' : 'dark',
-                isSelected ? 'selected' : isLastMove ? 'last-move' : '',
+                isSelected ? 'selected' : isCheckmated ? 'checkmated' : isLastMove ? 'last-move' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -175,7 +183,7 @@ export function ThreePlayerBoard({
 
         {/* Highlight outlines, drawn after the squares so neighbours don't cover them */}
         <g className="tp-highlights">
-          {cells.map(({ cell, isValidMove, isValidPlacement, isCapture, isSwap, isSpecialCaptureTarget }) => {
+          {cells.map(({ cell, isValidMove, isValidPlacement, isCapture, isSwap, isSpecialCaptureTarget, isThreat }) => {
             const kind = isSpecialCaptureTarget
               ? 'special-capture-target'
               : isCapture
@@ -186,7 +194,9 @@ export function ThreePlayerBoard({
                     ? 'valid-placement'
                     : isValidMove
                       ? 'valid-move'
-                      : null;
+                      : isThreat
+                        ? 'threatened'
+                        : null;
             if (!kind) return null;
             return (
               <polygon
@@ -200,7 +210,7 @@ export function ThreePlayerBoard({
 
         {/* Pieces and move dots */}
         <g className="tp-pieces">
-          {cells.map(({ cell, piece, pieceType, isValidMove, isValidPlacement }) => {
+          {cells.map(({ cell, piece, pieceType, isValidMove, isValidPlacement, isCheckmated }) => {
             const [x, y] = cell.center;
             if (piece && pieceType) {
               return (
@@ -208,7 +218,7 @@ export function ThreePlayerBoard({
                   key={cell.key}
                   x={x}
                   y={y}
-                  className={`tp-piece ${piece.owner} ${piece.isFrozen ? 'frozen' : ''}`}
+                  className={`tp-piece ${piece.owner} ${piece.isFrozen ? 'frozen' : ''} ${isCheckmated ? 'checkmated' : ''}`}
                   style={{ fontSize: cell.size * 0.78 }}
                 >
                   {pieceType.symbol}

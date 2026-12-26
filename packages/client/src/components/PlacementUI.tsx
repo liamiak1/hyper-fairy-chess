@@ -3,7 +3,7 @@
  */
 
 import type { PieceInstance, PlayerColor, PieceTier } from '@hyper-fairy-chess/shared';
-import { PIECE_BY_ID } from '@hyper-fairy-chess/shared';
+import { PIECE_BY_ID, getFullDescription } from '@hyper-fairy-chess/shared';
 import './PlacementUI.css';
 
 interface PlacementUIProps {
@@ -154,7 +154,7 @@ function PieceButton({ piece, isSelected, onClick, isInteractive = true }: Piece
       className={`piece-button ${piece.owner} ${isSelected ? 'selected' : ''} ${!isInteractive ? 'non-interactive' : ''}`}
       onClick={onClick}
       disabled={!isInteractive}
-      title={`${pieceType.name}${pieceType.description ? '\n' + pieceType.description : ''}`}
+      title={`${pieceType.name}\n${getFullDescription(pieceType)}`}
     >
       <span className="piece-symbol">{pieceType.symbol}</span>
     </button>

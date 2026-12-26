@@ -24,6 +24,7 @@
 .tp-square.dark  { fill: #7d6a55; }
 .tp-square:hover { filter: brightness(1.12); }
 .tp-square.last-move { fill: #8a8b5a; }
+.tp-square.checkmated { fill: #5c0f0f; }
 .tp-square.selected  { fill: #6f9dd6; }
 
 /* Section borders */
@@ -50,6 +51,7 @@
 .tp-hl.swap-target   { stroke: rgba(120, 170, 240, 0.95); stroke-width: 1; }
 .tp-hl.valid-placement { stroke: rgba(255, 214, 102, 0.95); stroke-width: 0.7; stroke-dasharray: 1.5 1; }
 .tp-hl.special-capture-target { stroke: rgba(255, 140, 200, 0.95); stroke-width: 1; stroke-dasharray: 0.6 0.6; }
+.tp-hl.threatened { stroke: rgba(230, 90, 80, 0.95); stroke-width: 0.7; }
 .tp-hl.viewing-enemy { stroke-dasharray: 1.5 1; }
 
 /* Pieces */
@@ -65,6 +67,7 @@
 .tp-piece.white { fill: #fdfdfd; stroke: #000; stroke-width: 0.6; }
 .tp-piece.black { fill: #1d2330; stroke: #cbd3e1; stroke-width: 0.4; }
 .tp-piece.red   { fill: #e2483a; stroke: #2a0d0a; stroke-width: 0.5; }
+.tp-piece.checkmated { fill: #ff3b30; stroke: #ff3b30; stroke-width: 0.3; }
 .tp-piece.frozen { opacity: 0.5; }
 
 .tp-move-dot  { fill: rgba(60, 190, 100, 0.75); }

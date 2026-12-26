@@ -113,45 +113,48 @@ export function getPromotionOptions(gameState: GameState): PieceType[] {
   });
 }
 
+/** Pieces that always promote to one particular piece: from id -> to id */
+const FIXED_PROMOTIONS: Record<string, string> = {
+  fool: 'jester',
+  checker: 'checker-king',
+  'shogi-pawn': 'tokin',
+  'silver-general': 'promoted-silver',
+  lance: 'promoted-lance',
+};
+
 /**
- * Get promotion options for a specific piece type
- * Special cases:
- * - Fool can only promote to Jester
- * - Checkers can only promote to Checkers King
+ * Player-facing text saying what a pawn-tier piece does when it promotes.
+ * Null for pieces where promotion isn't relevant (non-pawns, and pieces that
+ * are themselves the result of a promotion).
+ */
+export function getPromotionDescription(pieceType: PieceType): string | null {
+  if (pieceType.tier !== 'pawn' || pieceType.promotionOnly) return null;
+  if (!isPawnType(pieceType)) return 'Does not promote.';
+
+  const target = PIECE_BY_ID[FIXED_PROMOTIONS[pieceType.id]];
+  if (target) {
+    // "Promoted Lance. Moves like..." -> "Moves like..."
+    const effect = target.description?.replace(/^Promoted [^.]*\. /, '');
+    return `On the last rank, promotes to ${target.name}${effect ? `: ${effect}` : '.'}`;
+  }
+  return 'On the last rank, promotes to any capturing piece or royalty that started in this game, except Kings and their replacements.';
+}
+
+/** A piece's description, including what it promotes to if it is a pawn. */
+export function getFullDescription(pieceType: PieceType): string {
+  return [pieceType.description, getPromotionDescription(pieceType)].filter(Boolean).join('\n');
+}
+
+/**
+ * Get promotion options for a specific piece type.
+ * Some pieces promote to one fixed piece (see FIXED_PROMOTIONS).
  */
 export function getPromotionOptionsForPiece(
   pieceType: PieceType,
   gameState: GameState
 ): PieceType[] {
-  // Fool special rule: can only promote to Jester
-  if (pieceType.id === 'fool') {
-    const jester = PIECE_BY_ID['jester'];
-    return jester ? [jester] : [];
-  }
-
-  // Checker special rule: can only promote to Checker King
-  if (pieceType.id === 'checker') {
-    const checkerKing = PIECE_BY_ID['checker-king'];
-    return checkerKing ? [checkerKing] : [];
-  }
-
-  // Shogi Pawn promotes to Tokin
-  if (pieceType.id === 'shogi-pawn') {
-    const tokin = PIECE_BY_ID['tokin'];
-    return tokin ? [tokin] : [];
-  }
-
-  // Silver General promotes to Promoted Silver
-  if (pieceType.id === 'silver-general') {
-    const promotedSilver = PIECE_BY_ID['promoted-silver'];
-    return promotedSilver ? [promotedSilver] : [];
-  }
-
-  // Lance promotes to Promoted Lance
-  if (pieceType.id === 'lance') {
-    const promotedLance = PIECE_BY_ID['promoted-lance'];
-    return promotedLance ? [promotedLance] : [];
-  }
+  const fixedTarget = PIECE_BY_ID[FIXED_PROMOTIONS[pieceType.id]];
+  if (fixedTarget) return [fixedTarget];
 
   // Use game-aware promotion options (fairy pieces in current game)
   const options = getPromotionOptions(gameState);

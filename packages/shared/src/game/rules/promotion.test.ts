@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import type { PieceInstance, PlayerColor, Position, File, Rank, BoardDimensions, BoardSize } from '../types';
-import { PIECE_BY_ID } from '../pieces/pieceDefinitions';
-import { isPromotionMove } from './promotion';
+import type { PieceInstance, PlayerColor, Position, File, Rank, BoardDimensions, BoardSize, GameState } from '../types';
+import { ALL_PIECES, PIECE_BY_ID } from '../pieces/pieceDefinitions';
+import { getPromotionDescription, getPromotionOptionsForPiece, isPawnType, isPromotionMove } from './promotion';
 
 function sq(s: string): Position {
   return { file: s[0] as File, rank: Number(s.slice(1)) as Rank };
@@ -66,5 +66,32 @@ describe('isPromotionMove on a standard board (unchanged)', () => {
     expect(isPromotionMove(pawn('white', 'e7'), PAWN, sq('e8'), EIGHT)).toBe(true);
     expect(isPromotionMove(pawn('black', 'e2'), PAWN, sq('e1'), EIGHT)).toBe(true);
     expect(isPromotionMove(pawn('white', 'e6'), PAWN, sq('e7'), EIGHT)).toBe(false);
+  });
+});
+
+describe('getPromotionDescription', () => {
+  it('describes every draftable pawn-tier piece, matching the actual rule', () => {
+    const pawns = ALL_PIECES.filter((p) => p.tier === 'pawn' && !p.promotionOnly);
+    for (const p of pawns) {
+      const text = getPromotionDescription(p);
+      if (!isPawnType(p)) {
+        expect(text, p.id).toBe('Does not promote.');
+        continue;
+      }
+      const options = getPromotionOptionsForPiece(p, { board: { pieces: [] } } as unknown as GameState);
+      // No pieces in play: fixed promotions give one option, the rest fall back to four
+      expect(text, p.id).toContain(options.length === 1 ? `promotes to ${options[0].name}: ` : 'any capturing piece');
+    }
+  });
+
+  it('says how the promoted piece moves', () => {
+    expect(getPromotionDescription(PIECE_BY_ID['lance']!)).toBe(
+      'On the last rank, promotes to Promoted Lance: Moves like a Gold General: orthogonally or diagonally forward.'
+    );
+  });
+
+  it('is null for non-pawns and already-promoted pieces', () => {
+    expect(getPromotionDescription(PIECE_BY_ID['rook']!)).toBeNull();
+    expect(getPromotionDescription(PIECE_BY_ID['tokin']!)).toBeNull();
   });
 });

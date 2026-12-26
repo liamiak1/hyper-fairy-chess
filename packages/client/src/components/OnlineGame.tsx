@@ -29,6 +29,8 @@ import {
   getCheckersCaptures,
   getChameleonCaptures,
   PIECE_BY_ID,
+  getCheckmatedKingSquares,
+  getHopThreatSquares,
 } from '@hyper-fairy-chess/shared';
 import { OnlineLobby } from './OnlineLobby';
 import { WaitingRoom } from './WaitingRoom';
@@ -242,6 +244,20 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
 
     return targets;
   }, [selectedPieceForGame, validMovesForGame, board]);
+
+  const checkmatedKings = useMemo(
+    () =>
+      isPlayingPhase && board && state.gameState
+        ? getCheckmatedKingSquares({ ...state.gameState, board })
+        : [],
+    [isPlayingPhase, board, state.gameState]
+  );
+
+  // Off its own turn, a Cannon/Vao also shows the squares it could capture on
+  const threatSquares =
+    board && selectedPieceForGame && selectedPieceForGame.owner !== state.gameState?.currentTurn
+      ? getHopThreatSquares(board, selectedPieceForGame)
+      : [];
 
   // If no room, show lobby
   if (!state.roomCode) {
@@ -644,6 +660,8 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
               onPieceRightClick={handlePieceRightClick}
               flipped={state.playerColor === 'black'}
               isViewingEnemy={selectedPieceForGame !== null && selectedPieceForGame.owner !== state.playerColor}
+              threatSquares={threatSquares}
+              checkmatedKings={checkmatedKings}
             />
           </div>
         </div>

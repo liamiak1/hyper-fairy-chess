@@ -25,6 +25,7 @@ import {
   getAvailablePieces,
   hasKingReplacer,
   PIECE_BY_ID,
+  getFullDescription,
 } from '@hyper-fairy-chess/shared';
 import { getPieceRightClickAction } from '../utils/pieceRightClick';
 import { PieceInfoPopup } from './PieceInfoPopup';
@@ -144,7 +145,7 @@ export function ArmySelector({
                           // Not `disabled`: browsers drop right-clicks on disabled
                           // buttons, and right-click must still remove/inform.
                           aria-disabled={!canAdd}
-                          title={`${piece.name} (${piece.cost} pts)${piece.description ? '\n' + piece.description : ''}`}
+                          title={`${piece.name} (${piece.cost} pts)\n${getFullDescription(piece)}`}
                         >
                           <span className="as-piece-symbol">{piece.symbol}</span>
                           <span className="as-piece-cost">{piece.cost}</span>

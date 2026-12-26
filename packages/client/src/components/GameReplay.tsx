@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { executeMove } from '@hyper-fairy-chess/shared';
+import { executeMove, getCheckmatedKingSquares } from '@hyper-fairy-chess/shared';
 import type { GameState, Move, BoardState } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
 import { getGameById } from '../api/games';
@@ -106,6 +106,10 @@ export function GameReplay({ gameSummary, onClose }: GameReplayProps) {
   }, [step, states.length, goTo, onClose]);
 
   const currentState = states[step] ?? null;
+  const checkmatedKings = useMemo(
+    () => (currentState ? getCheckmatedKingSquares(currentState) : []),
+    [currentState]
+  );
   const lastMove = step > 0 ? moves[step - 1] : null;
 
   const resultLabel = useMemo(() => {
@@ -143,6 +147,7 @@ export function GameReplay({ gameSummary, onClose }: GameReplayProps) {
                 validMoves={[]}
                 onSquareClick={() => {}}
                 lastMove={lastMove}
+                checkmatedKings={checkmatedKings}
               />
 
               {/* Controls */}

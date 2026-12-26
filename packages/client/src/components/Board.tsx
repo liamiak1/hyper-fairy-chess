@@ -28,6 +28,8 @@ interface BoardProps {
   onPieceRightClick?: (pieceTypeId: string, color: PlayerColor, x: number, y: number) => void;
   flipped?: boolean;
   isViewingEnemy?: boolean; // True when viewing enemy piece moves (not executable)
+  threatSquares?: Position[]; // Empty squares the viewed Cannon/Vao could capture on
+  checkmatedKings?: Position[]; // Squares of checkmated kings, shown in red
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'] as const;
@@ -48,6 +50,8 @@ export function Board({
   onPieceRightClick,
   flipped = false,
   isViewingEnemy = false,
+  threatSquares = [],
+  checkmatedKings = [],
 }: BoardProps) {
   // The 3-player board is three sections folded together at the centre; it is
   // not a rectangle and gets its own renderer.
@@ -66,6 +70,8 @@ export function Board({
         currentTurn={currentTurn}
         onPieceRightClick={onPieceRightClick}
         isViewingEnemy={isViewingEnemy}
+        threatSquares={threatSquares}
+        checkmatedKings={checkmatedKings}
       />
     );
   }
@@ -88,6 +94,9 @@ export function Board({
 
   // Create valid moves set for quick lookup
   const validMoveSet = new Set(validMoves.map(positionToString));
+
+  const threatSet = new Set(threatSquares.map(positionToString));
+  const checkmatedSet = new Set(checkmatedKings.map(positionToString));
 
   // Get selected piece's owner for determining swap vs capture
   const selectedPiece = selectedSquare ? pieceMap.get(positionToString(selectedSquare)) : null;
@@ -144,6 +153,8 @@ export function Board({
             const isLastMoveSquare = posKey === lastMoveFromKey || posKey === lastMoveToKey;
             const isValidPlacement = validPlacementSet.has(posKey);
             const isSpecialCaptureTarget = specialCaptureSet.has(posKey);
+            const isThreat = threatSet.has(posKey);
+            const isCheckmated = checkmatedSet.has(posKey);
 
             // Determine if this is a capturable piece (valid move target with enemy piece)
             // or a swap target (valid move target with friendly piece)
@@ -153,7 +164,7 @@ export function Board({
             return (
               <div
                 key={posKey}
-                className={`square ${isLightSquare(fileIndex, rank) ? 'light' : 'dark'} ${isSelected ? 'selected' : ''} ${isValidMove ? 'valid-move' : ''} ${isLastMoveSquare ? 'last-move' : ''} ${isValidPlacement ? 'valid-placement' : ''} ${isCapture ? 'capturable' : ''} ${isSwap ? 'swap-target' : ''} ${isSpecialCaptureTarget ? 'special-capture-target' : ''} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''}`}
+                className={`square ${isLightSquare(fileIndex, rank) ? 'light' : 'dark'} ${isSelected ? 'selected' : ''} ${isValidMove ? 'valid-move' : ''} ${isLastMoveSquare ? 'last-move' : ''} ${isValidPlacement ? 'valid-placement' : ''} ${isCapture ? 'capturable' : ''} ${isSwap ? 'swap-target' : ''} ${isSpecialCaptureTarget ? 'special-capture-target' : ''} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''} ${isThreat ? 'threatened' : ''} ${isCheckmated ? 'checkmated' : ''}`}
                 onClick={() => onSquareClick(position)}
                 onMouseEnter={() => isValidMove && onSquareHover?.(position)}
                 onMouseLeave={() => isValidMove && onSquareHover?.(null)}
@@ -166,7 +177,7 @@ export function Board({
               >
                 {piece && pieceType && (
                   <div
-                    className={`piece ${piece.owner} ${piece.isFrozen ? 'frozen' : ''} ${isCapture ? 'piece-capturable' : ''} ${isSwap ? 'piece-swap' : ''} ${isSpecialCaptureTarget ? 'piece-special-capture' : ''}`}
+                    className={`piece ${piece.owner} ${piece.isFrozen ? 'frozen' : ''} ${isCapture ? 'piece-capturable' : ''} ${isSwap ? 'piece-swap' : ''} ${isSpecialCaptureTarget ? 'piece-special-capture' : ''} ${isCheckmated ? 'checkmated' : ''}`}
                     title={`${pieceType.name} (${piece.owner})`}
                   >
                     {pieceType.symbol}

@@ -7,10 +7,12 @@ import type {
   GameResult,
   PlayerColor,
   BoardState,
+  Position,
 } from '../types';
 import { PIECE_BY_ID } from '../pieces/pieceDefinitions';
 import {
   getAllPieces,
+  getKing,
   getOpponentColor,
   getActivePlayers,
   eliminatePlayer,
@@ -303,6 +305,18 @@ export function isCheckmate(gameState: GameState): boolean {
   }
 
   return !hasAnyLegalMoves(gameState.board, currentPlayer, gameState.enPassantTarget);
+}
+
+/**
+ * Squares of every checkmated king: the player to move if they are mated, plus
+ * (in 3-/4-player games) players already knocked out.
+ */
+export function getCheckmatedKingSquares(gameState: GameState): Position[] {
+  const { board, currentTurn } = gameState;
+  const mated = getEliminatedPlayers(board);
+  if (!mated.includes(currentTurn) && isCheckmate(gameState)) mated.push(currentTurn);
+
+  return mated.flatMap((color) => getKing(board, color)?.position ?? []);
 }
 
 /**

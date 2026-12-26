@@ -3,6 +3,7 @@
  */
 
 import type { PieceType, PlayerColor } from '@hyper-fairy-chess/shared';
+import { getPromotionDescription } from '@hyper-fairy-chess/shared';
 import './PieceInfoPopup.css';
 
 interface PieceInfoPopupProps {
@@ -45,9 +46,11 @@ export function PieceInfoPopup({
     traits.push({ label: 'Negative VP', type: 'negative' });
   }
 
+  const promotion = getPromotionDescription(pieceType);
+
   // Adjust position to stay on screen
   const adjustedX = Math.min(x, window.innerWidth - 320);
-  const adjustedY = Math.min(y + 10, window.innerHeight - 200);
+  const adjustedY = Math.min(y + 10, window.innerHeight - (promotion ? 300 : 200));
 
   return (
     <>
@@ -93,6 +96,12 @@ export function PieceInfoPopup({
 
         {pieceType.description && (
           <p className="piece-info-description">{pieceType.description}</p>
+        )}
+
+        {promotion && (
+          <p className="piece-info-description">
+            <strong>Promotion:</strong> {promotion}
+          </p>
         )}
 
         {traits.length > 0 && (

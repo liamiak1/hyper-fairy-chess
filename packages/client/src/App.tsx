@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import type { PlayerColor } from '@hyper-fairy-chess/shared';
 import { Game } from './components/Game';
 import { MainMenu } from './components/MainMenu';
@@ -7,6 +7,9 @@ import { ProfilePage } from './components/ProfilePage';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
 import { SocketProvider } from './context/SocketContext';
 import { AuthProvider } from './context/AuthContext';
+import { LeaveGameDialog } from './components/LeaveGameDialog';
+import { installBackGuard } from './utils/backGuard';
+import { installContextMenuBlocker } from './utils/contextMenu';
 import './App.css';
 
 type GameMode = 'menu' | 'local' | 'ai' | 'online' | 'profile' | '4player' | '3player';
@@ -24,21 +27,53 @@ function clearResetToken() {
 
 function AppContent() {
   const [mode, setMode] = useState<GameMode>('menu');
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  useEffect(() => installContextMenuBlocker(), []);
+
+  // The app has no routes, so the browser's back button would drop the player
+  // out of the site mid-game. Catch it: warn in a game, else go to the menu.
+  useEffect(
+    () =>
+      installBackGuard({
+        active: mode !== 'menu',
+        warnOnUnload: mode !== 'menu' && mode !== 'profile',
+        onBack: () => (mode === 'profile' ? setMode('menu') : setConfirmLeave(true)),
+      }),
+    [mode]
+  );
+
+  const goToMenu = () => {
+    setConfirmLeave(false);
+    setMode('menu');
+  };
+
+  return (
+    <>
+      <AppScreen mode={mode} setMode={setMode} />
+      {confirmLeave && mode !== 'menu' && (
+        <LeaveGameDialog onStay={() => setConfirmLeave(false)} onLeave={goToMenu} />
+      )}
+    </>
+  );
+}
+
+function AppScreen({ mode, setMode }: { mode: GameMode; setMode: (mode: GameMode) => void }) {
   const [aiColor, setAiColor] = useState<PlayerColor>('black');
   const [resetToken, setResetToken] = useState<string | null>(() => getResetToken());
 
   const handleAIPlay = useCallback(() => {
     setAiColor(Math.random() < 0.5 ? 'black' : 'white');
     setMode('ai');
-  }, []);
+  }, [setMode]);
 
   const handle4PlayerPlay = useCallback(() => {
     setMode('4player');
-  }, []);
+  }, [setMode]);
 
   const handle3PlayerPlay = useCallback(() => {
     setMode('3player');
-  }, []);
+  }, [setMode]);
 
   if (resetToken) {
     return (

@@ -210,6 +210,22 @@
   background-color: rgba(103, 58, 183, 0.4);
 }
 
+/* Empty square a Cannon/Vao could capture on (viewed off its turn) */
+.square.threatened {
+  box-shadow: inset 0 0 0 3px #e05252;
+}
+
+/* Checkmated king */
+.square.checkmated {
+  background-color: #5c0f0f !important;
+  box-shadow: inset 0 0 0 3px #ff3b30;
+}
+
+.piece.checkmated {
+  color: #ff3b30;
+  -webkit-text-stroke: 1px #ff3b30;
+}
+
 /* Placement indicator */
 .square.valid-placement {
   background-color: #b3d9ff !important;

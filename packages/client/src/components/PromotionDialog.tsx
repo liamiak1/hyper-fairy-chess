@@ -28,7 +28,7 @@ export function PromotionDialog({
               key={pieceType.id}
               className={`promotion-option ${color}`}
               onClick={() => onSelect(pieceType.id)}
-              title={pieceType.name}
+              title={`${pieceType.name}\n${pieceType.description ?? ''}`}
             >
               <span className="piece-symbol">{pieceType.symbol}</span>
               <span className="piece-name">{pieceType.name}</span>

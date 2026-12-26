@@ -2262,6 +2262,43 @@ function generateVaoMoves(board: BoardState, piece: PieceInstance): Position[] {
   return moves;
 }
 
+/**
+ * Empty squares a Cannon or Vao threatens: those beyond its screen, where an
+ * enemy piece could be captured if it moved there. The piece can't move to
+ * them itself, so they don't appear in its move list. Empty for other pieces.
+ */
+export function getHopThreatSquares(board: BoardState, piece: PieceInstance): Position[] {
+  const threats = hopThreatsOneWay(board, piece);
+  // 3-player: a diagonal into the centre point can come out on either side.
+  const alt = withCentreAlternate(board);
+  return alt ? unionPositions(threats, hopThreatsOneWay(alt, piece)) : threats;
+}
+
+function hopThreatsOneWay(board: BoardState, piece: PieceInstance): Position[] {
+  if (!piece.position || piece.isFrozen || !isPlayerActive(board, piece.owner)) return [];
+
+  const special = PIECE_BY_ID[piece.typeId]?.movement.special ?? [];
+  const dirs = [
+    ...(special.includes('cannon-move') ? getDirectionVectors('orthogonal') : []),
+    ...(special.includes('vao') ? getDirectionVectors('diagonal') : []),
+  ];
+
+  const threats: Position[] = [];
+  for (const dir of dirs) {
+    let foundScreen = false;
+    for (const { pos } of walkDirection(piece.position, dir.dx, dir.dy, geometryOf(board))) {
+      if (isSquareEmpty(board, pos)) {
+        if (foundScreen) threats.push(pos);
+      } else if (foundScreen || isUnjumpable(board, pos)) {
+        break;
+      } else {
+        foundScreen = true;
+      }
+    }
+  }
+  return threats;
+}
+
 // =============================================================================
 // Attack Generation (for check detection)
 // =============================================================================

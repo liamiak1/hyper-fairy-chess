@@ -2,11 +2,11 @@
  * Main game component - connects Board with game logic
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useChessGame } from '../hooks/useChessGame';
 import type { GameMode } from '../hooks/useChessGame';
 import type { Position, PlayerColor, PieceType } from '@hyper-fairy-chess/shared';
-import { PIECE_BY_ID } from '@hyper-fairy-chess/shared';
+import { PIECE_BY_ID, getCheckmatedKingSquares, getHopThreatSquares } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
 import { GameInfo } from './GameInfo';
 import { PromotionDialog } from './PromotionDialog';
@@ -105,6 +105,16 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     isAIThinking,
   } = useChessGame(mode, aiColor, playerColors);
 
+  const checkmatedKings = useMemo(
+    () => (isPlacementPhase ? [] : getCheckmatedKingSquares(gameState)),
+    [gameState, isPlacementPhase]
+  );
+
+  // Off its own turn, a Cannon/Vao also shows the squares it could capture on
+  const isOffTurnView =
+    !isPlacementPhase && selectedPiece !== null && selectedPiece.owner !== gameState.currentTurn;
+  const threatSquares = isOffTurnView ? getHopThreatSquares(gameState.board, selectedPiece) : [];
+
   // Handle board click - different behavior for placement vs play
   const handleSquareClick = (position: { file: string; rank: number }) => {
     if (isPlacementPhase) {
@@ -185,7 +195,9 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
             currentTurn={gameState.currentTurn}
             onPieceRightClick={handlePieceRightClick}
             flipped={aiColor === 'white'}
-            isViewingEnemy={!isPlacementPhase && selectedPiece !== null && selectedPiece.owner !== gameState.currentTurn}
+            isViewingEnemy={isOffTurnView}
+            threatSquares={threatSquares}
+            checkmatedKings={checkmatedKings}
           />
         </div>
 
