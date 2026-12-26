@@ -2268,13 +2268,19 @@ function generateVaoMoves(board: BoardState, piece: PieceInstance): Position[] {
  * them itself, so they don't appear in its move list. Empty for other pieces.
  */
 export function getHopThreatSquares(board: BoardState, piece: PieceInstance): Position[] {
-  const threats = hopThreatsOneWay(board, piece);
+  const attacked = hopAttacksOneWay(board, piece);
   // 3-player: a diagonal into the centre point can come out on either side.
   const alt = withCentreAlternate(board);
-  return alt ? unionPositions(threats, hopThreatsOneWay(alt, piece)) : threats;
+  const all = alt ? unionPositions(attacked, hopAttacksOneWay(alt, piece)) : attacked;
+  return all.filter((pos) => isSquareEmpty(board, pos));
 }
 
-function hopThreatsOneWay(board: BoardState, piece: PieceInstance): Position[] {
+/**
+ * Every square a Cannon or Vao attacks: the empty squares beyond its screen,
+ * and the first piece after them if it is a capturable enemy. The squares it
+ * can merely slide to are not attacked.
+ */
+function hopAttacksOneWay(board: BoardState, piece: PieceInstance): Position[] {
   if (!piece.position || piece.isFrozen || !isPlayerActive(board, piece.owner)) return [];
 
   const special = PIECE_BY_ID[piece.typeId]?.movement.special ?? [];
@@ -2283,20 +2289,23 @@ function hopThreatsOneWay(board: BoardState, piece: PieceInstance): Position[] {
     ...(special.includes('vao') ? getDirectionVectors('diagonal') : []),
   ];
 
-  const threats: Position[] = [];
+  const attacked: Position[] = [];
   for (const dir of dirs) {
     let foundScreen = false;
     for (const { pos } of walkDirection(piece.position, dir.dx, dir.dy, geometryOf(board))) {
       if (isSquareEmpty(board, pos)) {
-        if (foundScreen) threats.push(pos);
-      } else if (foundScreen || isUnjumpable(board, pos)) {
+        if (foundScreen) attacked.push(pos);
+      } else if (foundScreen) {
+        if (hasCapturableEnemyPiece(board, pos, piece.owner)) attacked.push(pos);
         break;
+      } else if (isUnjumpable(board, pos)) {
+        break; // A Fool can't be hopped over
       } else {
         foundScreen = true;
       }
     }
   }
-  return threats;
+  return attacked;
 }
 
 // =============================================================================
@@ -2410,11 +2419,11 @@ function getAttackedSquaresOneWay(
         attacked.push(...generateLanceMoves(board, piece));
         break;
 
-      case 'vao':
-        attacked.push(...generateVaoMoves(board, piece));
-        break;
     }
   }
+
+  // Cannon and Vao
+  attacked.push(...hopAttacksOneWay(board, piece));
 
   return attacked;
 }
