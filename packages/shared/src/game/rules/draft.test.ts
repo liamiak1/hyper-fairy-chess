@@ -414,6 +414,32 @@ describe('generateRandomDraft', () => {
     }
   });
 
+  it('fills the slots asked for, each option on its own or both together', () => {
+    for (const boardSize of boards) {
+      const limits = getSlotLimits(boardSize);
+      for (const budget of [260, 405, 600, 900]) {
+        for (const [fillPieces, fillPawns] of [[true, false], [false, true], [true, true]]) {
+          for (let seed = 1; seed <= 10; seed++) {
+            const draft = generateRandomDraft(getAvailablePieces(), budget, boardSize, seeded(seed), 5, { fillPieces, fillPawns });
+            const label = `${boardSize} ${budget} pieces=${fillPieces} pawns=${fillPawns} seed ${seed}`;
+            expect(validateDraft(draft, budget, boardSize).errors, label).toEqual([]);
+            if (fillPieces) {
+              expect(draft.slotsUsed.piece, label).toBe(limits.piece);
+              expect(draft.slotsUsed.royalty, label).toBe(limits.royalty);
+            }
+            if (fillPawns) expect(draft.slotsUsed.pawn, label).toBe(limits.pawn);
+          }
+        }
+      }
+    }
+  });
+
+  it('still gives a valid army when the budget cannot fill the slots', () => {
+    const draft = generateRandomDraft(getAvailablePieces(), 20, '8x8', seeded(1), 5, { fillPieces: true, fillPawns: true });
+    expect(validateDraft(draft, 20, '8x8').errors).toEqual([]);
+    expect(draft.selections.length).toBeGreaterThan(0);
+  });
+
   it('never picks a Jester and a Regent together', () => {
     const seen = { jester: 0, regent: 0 };
     for (let seed = 1; seed <= 300; seed++) {

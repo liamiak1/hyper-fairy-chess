@@ -309,6 +309,45 @@ export function removePieceFromDraft(
 // Draft Validation
 // =============================================================================
 
+/** Which slots a random army must fill completely */
+export interface RandomDraftOptions {
+  fillPieces?: boolean; // every piece slot, and the royalty (queen) slots
+  fillPawns?: boolean;
+}
+
+/** The least it can cost to fill the draft's remaining slots in the given tiers */
+function minCostToFill(
+  draft: PlayerDraft,
+  tiers: (keyof SlotUsage)[],
+  available: PieceType[],
+  boardSize: BoardSize
+): number {
+  const limits = getSlotLimits(boardSize);
+  return tiers.reduce((total, tier) => {
+    const open = limits[tier] - draft.slotsUsed[tier];
+    if (open <= 0) return total;
+    const costs = available
+      .filter(
+        (p) =>
+          p.tier === tier &&
+          !p.replacesKing && // takes the King's slot, so it fills none
+          MAX_PIECE_COUNTS[p.id] === undefined &&
+          !clashesWithDraft(draft, p)
+      )
+      .map((p) => p.cost);
+    return total + open * Math.min(...costs);
+  }, 0);
+}
+
+/**
+ * Random armies never have both a Jester and a Regent: the Jester can't be
+ * captured, so the Regent would never get its Queen powers.
+ */
+function clashesWithDraft(draft: PlayerDraft, pieceType: PieceType): boolean {
+  const has = (id: string) => draft.selections.some((s) => s.pieceTypeId === id);
+  return (pieceType.id === 'jester' && has('regent')) || (pieceType.id === 'regent' && has('jester'));
+}
+
 /**
  * Build a random army that tries to spend the whole budget.
  *
@@ -317,8 +356,8 @@ export function removePieceFromDraft(
  * free slot in its tier, under its per-type limit, at most one king-replacer —
  * until nothing more fits. Several attempts are made and the one that spends
  * the most points is kept, stopping early if one spends the budget exactly.
- * A Jester and a Regent are never chosen together: the Jester can't be
- * captured, so the Regent would never get its Queen powers.
+ *
+ * With `fill`, enough budget is always held back to fill the slots asked for.
  *
  * @param available pieces that may be drafted (e.g. getAvailablePieces())
  * @param rng random source in [0, 1), injectable for tests
@@ -328,21 +367,28 @@ export function generateRandomDraft(
   budget: number,
   boardSize: BoardSize,
   rng: () => number = Math.random,
-  attempts = 40
+  attempts = 40,
+  fill: RandomDraftOptions = {}
 ): PlayerDraft {
   let best: PlayerDraft | null = null;
+  const mustFill: (keyof SlotUsage)[] = [
+    ...(fill.fillPieces ? (['piece', 'royalty'] as const) : []),
+    ...(fill.fillPawns ? (['pawn'] as const) : []),
+  ];
 
   for (let attempt = 0; attempt < attempts; attempt++) {
     let draft = createEmptyDraft();
     // Slot limits bound the loop; the guard is only a safety net.
     for (let guard = 0; guard < 500; guard++) {
-      const has = (id: string) => draft.selections.some((s) => s.pieceTypeId === id);
-      const options = available.filter(
-        (p) =>
-          canAddPiece(draft, p, budget, boardSize) &&
-          !(p.id === 'jester' && has('regent')) &&
-          !(p.id === 'regent' && has('jester'))
+      const allowed = available.filter(
+        (p) => canAddPiece(draft, p, budget, boardSize) && !clashesWithDraft(draft, p)
       );
+      const leavesEnough = allowed.filter((p) => {
+        const next = addPieceToDraft(draft, p);
+        return next.budgetSpent + minCostToFill(next, mustFill, available, boardSize) <= budget;
+      });
+      // Only a budget too small to fill the slots leaves nothing: then fill what fits
+      const options = leavesEnough.length > 0 ? leavesEnough : allowed;
       if (options.length === 0) break;
       const pick = options[Math.min(options.length - 1, Math.floor(rng() * options.length))];
       draft = addPieceToDraft(draft, pick);
