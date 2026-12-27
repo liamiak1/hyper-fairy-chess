@@ -210,7 +210,7 @@
   background-color: rgba(103, 58, 183, 0.4);
 }
 
-/* Empty square a Cannon/Vao could capture on (viewed off its turn) */
+/* Empty square the selected piece could capture on (Pawns, Cannons, ...) */
 .square.threatened {
   box-shadow: inset 0 0 0 3px #e05252;
 }

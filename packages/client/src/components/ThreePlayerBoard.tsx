@@ -196,10 +196,10 @@ export function ThreePlayerBoard({
                   ? 'swap-target'
                   : isValidPlacement
                     ? 'valid-placement'
-                    : isValidMove
-                      ? 'valid-move'
-                      : isThreat
-                        ? 'threatened'
+                    : isThreat // before moves, which have a dot as well
+                      ? 'threatened'
+                      : isValidMove
+                        ? 'valid-move'
                         : isDefended
                           ? 'defended'
                           : null;

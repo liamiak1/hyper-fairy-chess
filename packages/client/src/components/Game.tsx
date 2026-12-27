@@ -6,7 +6,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useChessGame } from '../hooks/useChessGame';
 import type { GameMode } from '../hooks/useChessGame';
 import type { Position, PlayerColor, PieceType } from '@hyper-fairy-chess/shared';
-import { PIECE_BY_ID, getCheckmatedKingSquares, getDefendedSquares, getHopThreatSquares } from '@hyper-fairy-chess/shared';
+import { PIECE_BY_ID, getCheckmatedKingSquares, getCaptureSquares, getDefendedSquares } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
 import { BoardSides } from './CapturedPieces';
 import { GameInfo } from './GameInfo';
@@ -116,10 +116,13 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     [gameState, isPlacementPhase]
   );
 
-  // Off its own turn, a Cannon/Vao also shows the squares it could capture on
   const isOffTurnView =
     !isPlacementPhase && selectedPiece !== null && selectedPiece.owner !== gameState.currentTurn;
-  const threatSquares = isOffTurnView ? getHopThreatSquares(gameState.board, selectedPiece) : [];
+
+  const threatSquares = useMemo(
+    () => (selectedPiece && !isPlacementPhase ? getCaptureSquares(gameState.board, selectedPiece) : []),
+    [gameState.board, selectedPiece, isPlacementPhase]
+  );
 
   const defendedSquares = useMemo(
     () => (selectedPiece && !isPlacementPhase ? getDefendedSquares(gameState.board, selectedPiece) : []),

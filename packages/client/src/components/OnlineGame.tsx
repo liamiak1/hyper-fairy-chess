@@ -32,7 +32,7 @@ import {
   PIECE_BY_ID,
   getCheckmatedKingSquares,
   getDefendedSquares,
-  getHopThreatSquares,
+  getCaptureSquares,
 } from '@hyper-fairy-chess/shared';
 import { OnlineLobby } from './OnlineLobby';
 import { WaitingRoom } from './WaitingRoom';
@@ -257,11 +257,10 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
     [isPlayingPhase, board, state.gameState]
   );
 
-  // Off its own turn, a Cannon/Vao also shows the squares it could capture on
-  const threatSquares =
-    board && selectedPieceForGame && selectedPieceForGame.owner !== state.gameState?.currentTurn
-      ? getHopThreatSquares(board, selectedPieceForGame)
-      : [];
+  const threatSquares = useMemo(
+    () => (board && selectedPieceForGame ? getCaptureSquares(board, selectedPieceForGame) : []),
+    [board, selectedPieceForGame]
+  );
 
   const defendedSquares = useMemo(
     () => (board && selectedPieceForGame ? getDefendedSquares(board, selectedPieceForGame) : []),

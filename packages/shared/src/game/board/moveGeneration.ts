@@ -1823,19 +1823,6 @@ function generateVaoMoves(board: BoardState, piece: PieceInstance): Position[] {
   return moves;
 }
 
-/**
- * Empty squares a Cannon or Vao threatens: those beyond its screen, where an
- * enemy piece could be captured if it moved there. The piece can't move to
- * them itself, so they don't appear in its move list. Empty for other pieces.
- */
-export function getHopThreatSquares(board: BoardState, piece: PieceInstance): Position[] {
-  const attacked = hopAttacksOneWay(board, piece);
-  // 3-player: a diagonal into the centre point can come out on either side.
-  const alt = withCentreAlternate(board);
-  const all = alt ? unionPositions(attacked, hopAttacksOneWay(alt, piece)) : attacked;
-  return all.filter((pos) => isSquareEmpty(board, pos));
-}
-
 /** Every square a Cannon or Vao attacks; see hopAttacks. Empty for other pieces. */
 function hopAttacksOneWay(board: BoardState, piece: PieceInstance): Position[] {
   if (!piece.position || piece.isFrozen || !isPlayerActive(board, piece.owner)) return [];

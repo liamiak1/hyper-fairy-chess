@@ -28,7 +28,7 @@ interface BoardProps {
   onPieceRightClick?: (pieceTypeId: string, color: PlayerColor, x: number, y: number) => void;
   flipped?: boolean;
   isViewingEnemy?: boolean; // True when viewing enemy piece moves (not executable)
-  threatSquares?: Position[]; // Empty squares the viewed Cannon/Vao could capture on
+  threatSquares?: Position[]; // Empty squares the selected piece could capture on, if that isn't simply where it moves
   defendedSquares?: Position[]; // Friendly pieces the selected piece defends
   checkmatedKings?: Position[]; // Squares of checkmated kings, shown in red
 }

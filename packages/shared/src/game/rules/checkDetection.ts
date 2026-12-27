@@ -16,6 +16,7 @@ import {
   hasCapturableEnemyPiece,
   isPlayerActive,
   isSquareEmpty,
+  isVoidSquare,
   withCentreAlternate,
 } from '../board/boardUtils';
 import {
@@ -35,6 +36,7 @@ import {
   getWithdrawerCapture,
   longLeapJumps,
 } from '../board/specialCaptures';
+import { FILES } from '../board/files';
 import { updateFrozenStates } from './freeze';
 
 // =============================================================================
@@ -155,6 +157,37 @@ function attacksSquare(board: BoardState, piece: PieceInstance, pos: Position): 
     getAttackedSquares(board, piece).some((sq) => positionToString(sq) === targetKey) ||
     canSpecialCaptureThreaten(board, piece, pos)
   );
+}
+
+/**
+ * Empty squares where this piece could capture an enemy standing there, for
+ * pieces that don't simply capture where they move (Pawns, Cannons, ...).
+ * Empty for pieces whose moves already show it, and for a Chameleon, whose
+ * captures depend on what the enemy piece is.
+ */
+export function getCaptureSquares(board: BoardState, piece: PieceInstance): Position[] {
+  const captureType = PIECE_BY_ID[piece.typeId]?.captureType;
+  if (captureType === 'chameleon') return [];
+
+  const captures: Position[] = [];
+  for (const file of FILES.slice(0, board.dimensions.files)) {
+    for (let rank = 1; rank <= board.dimensions.ranks; rank++) {
+      const pos: Position = { file, rank: rank as Rank };
+      if (board.boardSize && isVoidSquare(pos, board.boardSize)) continue;
+      if (!isSquareEmpty(board, pos)) continue;
+      const occupied = boardWithTarget(board, piece, pos);
+      if (occupied && attacksSquare(occupied, piece, pos)) captures.push(pos);
+    }
+  }
+
+  // Jumpers and the like don't land on what they take, even if the squares match
+  if (captureType !== 'standard') return captures;
+
+  const moves = generatePseudoLegalMoves(board, piece, null).filter((pos) => isSquareEmpty(board, pos));
+  const moveKeys = new Set(moves.map(positionToString));
+  const sameAsMoves =
+    captures.length === moveKeys.size && captures.every((pos) => moveKeys.has(positionToString(pos)));
+  return sameAsMoves ? [] : captures;
 }
 
 /**
