@@ -1,0 +1,74 @@
+.captured-side {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 120px;
+  max-width: 180px;
+}
+
+.captured-panel {
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+}
+
+.captured-panel h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  color: #e2e8f0;
+}
+
+.captured-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.captured-none {
+  font-size: 0.85rem;
+  color: #a0aec0;
+}
+
+/* Board-coloured tiles, so black pieces stay readable on the dark page */
+.captured-piece.piece {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  font-size: 1.2rem;
+  background: #b58863;
+  border-radius: 4px;
+}
+
+.captured-panel dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+}
+
+.captured-panel dt {
+  color: #a0aec0;
+}
+
+.captured-panel dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+}
+
+/* Narrow screens: the board on top, the panels side by side below it */
+@media (max-width: 860px) {
+  .with-captured {
+    flex-wrap: wrap;
+  }
+
+  .captured-side {
+    order: 1;
+    max-width: none;
+  }
+}

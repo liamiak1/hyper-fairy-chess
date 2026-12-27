@@ -6,8 +6,9 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useChessGame } from '../hooks/useChessGame';
 import type { GameMode } from '../hooks/useChessGame';
 import type { Position, PlayerColor, PieceType } from '@hyper-fairy-chess/shared';
-import { PIECE_BY_ID, getCheckmatedKingSquares, getHopThreatSquares } from '@hyper-fairy-chess/shared';
+import { PIECE_BY_ID, getCheckmatedKingSquares, getDefendedSquares, getHopThreatSquares } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
+import { BoardSides } from './CapturedPieces';
 import { GameInfo } from './GameInfo';
 import { PromotionDialog } from './PromotionDialog';
 import { SameForOthersBanner } from './SameForOthers';
@@ -120,6 +121,11 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     !isPlacementPhase && selectedPiece !== null && selectedPiece.owner !== gameState.currentTurn;
   const threatSquares = isOffTurnView ? getHopThreatSquares(gameState.board, selectedPiece) : [];
 
+  const defendedSquares = useMemo(
+    () => (selectedPiece && !isPlacementPhase ? getDefendedSquares(gameState.board, selectedPiece) : []),
+    [gameState.board, selectedPiece, isPlacementPhase]
+  );
+
   // Handle board click - different behavior for placement vs play
   const handleSquareClick = (position: { file: string; rank: number }) => {
     if (isPlacementPhase) {
@@ -181,7 +187,11 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
         />
       )}
 
-      <div className="game-main">
+      <BoardSides
+        className="game-main"
+        gameState={isPlacementPhase ? null : gameState}
+        onPieceRightClick={handlePieceRightClick}
+      >
         <div className="board-wrapper">
           <Board
             size={gameState.boardSize}
@@ -204,6 +214,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
             flipped={aiColor === 'white'}
             isViewingEnemy={isOffTurnView}
             threatSquares={threatSquares}
+            defendedSquares={defendedSquares}
             checkmatedKings={checkmatedKings}
           />
         </div>
@@ -237,7 +248,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
             }
           />
         )}
-      </div>
+      </BoardSides>
 
       {promotionPending && (
         <PromotionDialog

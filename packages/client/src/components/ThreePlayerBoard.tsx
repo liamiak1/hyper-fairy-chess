@@ -39,6 +39,7 @@ interface ThreePlayerBoardProps {
   onPieceRightClick?: (pieceTypeId: string, color: PlayerColor, x: number, y: number) => void;
   isViewingEnemy?: boolean;
   threatSquares?: Position[];
+  defendedSquares?: Position[];
   checkmatedKings?: Position[];
 }
 
@@ -96,6 +97,7 @@ export function ThreePlayerBoard({
   onPieceRightClick,
   isViewingEnemy = false,
   threatSquares = [],
+  defendedSquares = [],
   checkmatedKings = [],
 }: ThreePlayerBoardProps) {
   const pieceMap = new Map<string, PieceInstance>();
@@ -106,6 +108,7 @@ export function ThreePlayerBoard({
   const validMoveSet = new Set(validMoves.map(positionToString));
   const validPlacementSet = new Set(validPlacementSquares.map(positionToString));
   const threatSet = new Set(threatSquares.map(positionToString));
+  const defendedSet = new Set(defendedSquares.map(positionToString));
   const checkmatedSet = new Set(checkmatedKings.map(positionToString));
   const selectedKey = selectedSquare ? positionToString(selectedSquare) : null;
   const selectedPieceOwner = selectedKey ? pieceMap.get(selectedKey)?.owner : undefined;
@@ -135,6 +138,7 @@ export function ThreePlayerBoard({
       isSwap: isValidMove && piece !== undefined && piece.owner === selectedPieceOwner,
       isSpecialCaptureTarget: specialCaptureSet.has(cell.key),
       isThreat: threatSet.has(cell.key),
+      isDefended: defendedSet.has(cell.key),
       isCheckmated: checkmatedSet.has(cell.key),
     };
   });
@@ -144,7 +148,7 @@ export function ThreePlayerBoard({
       <svg className="tp-svg" viewBox="-112 -102 224 204" role="img" aria-label="Three-player board">
         {/* Squares: fill colour and all the mouse handling */}
         <g>
-          {cells.map(({ cell, piece, isValidMove, isSelected, isLastMove, isCheckmated }) => (
+          {cells.map(({ cell, piece, pieceType, isValidMove, isSelected, isLastMove, isCheckmated }) => (
             <polygon
               key={cell.key}
               points={cell.pointsAttr}
@@ -165,7 +169,7 @@ export function ThreePlayerBoard({
                 }
               }}
             >
-              <title>{cell.key}</title>
+              <title>{piece && pieceType ? `${pieceType.name} (${piece.owner}), ${cell.key}` : cell.key}</title>
             </polygon>
           ))}
         </g>
@@ -183,7 +187,7 @@ export function ThreePlayerBoard({
 
         {/* Highlight outlines, drawn after the squares so neighbours don't cover them */}
         <g className="tp-highlights">
-          {cells.map(({ cell, isValidMove, isValidPlacement, isCapture, isSwap, isSpecialCaptureTarget, isThreat }) => {
+          {cells.map(({ cell, isValidMove, isValidPlacement, isCapture, isSwap, isSpecialCaptureTarget, isThreat, isDefended }) => {
             const kind = isSpecialCaptureTarget
               ? 'special-capture-target'
               : isCapture
@@ -196,7 +200,9 @@ export function ThreePlayerBoard({
                       ? 'valid-move'
                       : isThreat
                         ? 'threatened'
-                        : null;
+                        : isDefended
+                          ? 'defended'
+                          : null;
             if (!kind) return null;
             return (
               <polygon

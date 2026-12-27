@@ -1075,11 +1075,16 @@ export function useChessGame(
 
     setIsAIThinking(true);
 
-    const worker = new Worker(
+    // One worker for the whole game, so recompiling can't change it mid-game
+    const worker = (workerRef.current ??= new Worker(
       new URL('../ai/aiWorker.ts', import.meta.url),
       { type: 'module' }
-    );
-    workerRef.current = worker;
+    ));
+    let finished = false;
+    const discardWorker = () => {
+      worker.terminate();
+      workerRef.current = null;
+    };
 
     worker.postMessage({ gameState, color: aiColor, depth: 3 });
 
@@ -1095,22 +1100,28 @@ export function useChessGame(
           return executeMove(prev, move);
         });
       }
-      worker.terminate();
-      workerRef.current = null;
+      finished = true;
       setIsAIThinking(false);
     };
 
     worker.onerror = () => {
-      worker.terminate();
-      workerRef.current = null;
+      finished = true;
+      discardWorker();
       setIsAIThinking(false);
     };
 
     return () => {
-      worker.terminate();
-      workerRef.current = null;
+      if (!finished) discardWorker();
     };
   }, [aiColor, gameState.currentTurn, gameState.phase]);
+
+  useEffect(
+    () => () => {
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    },
+    []
+  );
 
   // ==========================================================================
   // Return

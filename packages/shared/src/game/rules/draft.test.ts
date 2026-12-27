@@ -414,6 +414,19 @@ describe('generateRandomDraft', () => {
     }
   });
 
+  it('never picks a Jester and a Regent together', () => {
+    const seen = { jester: 0, regent: 0 };
+    for (let seed = 1; seed <= 300; seed++) {
+      const draft = generateRandomDraft(getAvailablePieces(), 600, '10x10', seeded(seed), 3);
+      const ids = draft.selections.map((s) => s.pieceTypeId);
+      if (ids.includes('jester')) seen.jester++;
+      if (ids.includes('regent')) seen.regent++;
+      expect(ids.includes('jester') && ids.includes('regent'), `seed ${seed}`).toBe(false);
+    }
+    expect(seen.jester).toBeGreaterThan(0);
+    expect(seen.regent).toBeGreaterThan(0);
+  });
+
   it('gives different armies for different random sources', () => {
     const a = generateRandomDraft(getAvailablePieces(), 600, '8x8', seeded(1));
     const b = generateRandomDraft(getAvailablePieces(), 600, '8x8', seeded(2));

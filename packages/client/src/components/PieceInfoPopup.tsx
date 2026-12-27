@@ -16,7 +16,7 @@ interface PieceInfoPopupProps {
 
 export function PieceInfoPopup({
   pieceType,
-  color = 'white',
+  color,
   x,
   y,
   onClose,
@@ -50,7 +50,7 @@ export function PieceInfoPopup({
 
   // Adjust position to stay on screen
   const adjustedX = Math.min(x, window.innerWidth - 320);
-  const adjustedY = Math.min(y + 10, window.innerHeight - (promotion ? 300 : 200));
+  const adjustedY = Math.min(y + 10, window.innerHeight - (promotion ? 340 : 240));
 
   return (
     <>
@@ -76,9 +76,12 @@ export function PieceInfoPopup({
         }}
       >
         <div className="piece-info-header">
-          <span className={`piece-info-symbol ${color}`}>{pieceType.symbol}</span>
+          <span className={`piece-info-symbol ${color ?? 'white'}`}>{pieceType.symbol}</span>
           <div className="piece-info-title">
-            <h4 className="piece-info-name">{pieceType.name}</h4>
+            <h4 className="piece-info-name">
+              {pieceType.name}
+              {color && ` (${color})`}
+            </h4>
             <span className="piece-info-tier">{pieceType.tier}</span>
           </div>
         </div>
@@ -103,6 +106,10 @@ export function PieceInfoPopup({
             <strong>Promotion:</strong> {promotion}
           </p>
         )}
+
+        <p className="piece-info-description">
+          <strong>From:</strong> {pieceType.origin}
+        </p>
 
         {traits.length > 0 && (
           <div className="piece-info-traits">

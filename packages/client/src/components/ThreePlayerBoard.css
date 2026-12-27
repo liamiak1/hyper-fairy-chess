@@ -52,6 +52,7 @@
 .tp-hl.valid-placement { stroke: rgba(255, 214, 102, 0.95); stroke-width: 0.7; stroke-dasharray: 1.5 1; }
 .tp-hl.special-capture-target { stroke: rgba(255, 140, 200, 0.95); stroke-width: 1; stroke-dasharray: 0.6 0.6; }
 .tp-hl.threatened { stroke: rgba(230, 90, 80, 0.95); stroke-width: 0.7; }
+.tp-hl.defended { stroke: #26a69a; stroke-width: 1; }
 .tp-hl.viewing-enemy { stroke-dasharray: 1.5 1; }
 
 /* Pieces */

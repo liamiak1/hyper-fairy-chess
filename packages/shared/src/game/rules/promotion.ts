@@ -142,7 +142,11 @@ export function getPromotionDescription(pieceType: PieceType): string | null {
 
 /** A piece's description, including what it promotes to if it is a pawn. */
 export function getFullDescription(pieceType: PieceType): string {
-  return [pieceType.description, getPromotionDescription(pieceType)].filter(Boolean).join('\n');
+  return [
+    pieceType.description,
+    getPromotionDescription(pieceType),
+    `From: ${pieceType.origin}`,
+  ].filter(Boolean).join('\n');
 }
 
 /**

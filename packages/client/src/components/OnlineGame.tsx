@@ -31,12 +31,14 @@ import {
   getChameleonCaptures,
   PIECE_BY_ID,
   getCheckmatedKingSquares,
+  getDefendedSquares,
   getHopThreatSquares,
 } from '@hyper-fairy-chess/shared';
 import { OnlineLobby } from './OnlineLobby';
 import { WaitingRoom } from './WaitingRoom';
 import { OnlineDraftUI } from './OnlineDraftUI';
 import { Board } from './Board';
+import { BoardSides } from './CapturedPieces';
 import { GameInfo } from './GameInfo';
 import { PromotionDialog } from './PromotionDialog';
 import { OnlineSameOffer } from './SameForOthers';
@@ -260,6 +262,11 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
     board && selectedPieceForGame && selectedPieceForGame.owner !== state.gameState?.currentTurn
       ? getHopThreatSquares(board, selectedPieceForGame)
       : [];
+
+  const defendedSquares = useMemo(
+    () => (board && selectedPieceForGame ? getDefendedSquares(board, selectedPieceForGame) : []),
+    [board, selectedPieceForGame]
+  );
 
   // If no room, show lobby
   if (!state.roomCode) {
@@ -670,7 +677,11 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
           </div>
         )}
 
-        <div className="online-game-main">
+        <BoardSides
+          className="online-game-main"
+          gameState={state.gameState}
+          onPieceRightClick={handlePieceRightClick}
+        >
           <div className="board-wrapper">
             <Board
               size={state.settings!.boardSize}
@@ -689,10 +700,11 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
               flipped={state.playerColor === 'black'}
               isViewingEnemy={selectedPieceForGame !== null && selectedPieceForGame.owner !== state.playerColor}
               threatSquares={threatSquares}
+              defendedSquares={defendedSquares}
               checkmatedKings={checkmatedKings}
             />
           </div>
-        </div>
+        </BoardSides>
 
         {promotionPending && (
           <PromotionDialog

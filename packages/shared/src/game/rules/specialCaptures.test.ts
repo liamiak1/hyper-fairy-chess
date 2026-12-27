@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import type { BoardSize, BoardState, GameState, PieceInstance, PlayerColor, Position, File, Rank } from '../types';
 import { positionToString } from '../types';
+import { ALL_PIECES } from '../pieces/pieceDefinitions';
 import { createPositionMap, isVoidSquare } from '../board/boardUtils';
 import { FILES } from '../board/files';
 import { generatePseudoLegalMoves } from '../board/moveGeneration';
@@ -117,10 +118,8 @@ describe('Chameleon capturing a Vao', () => {
 });
 
 describe('a King is in check exactly when it can be captured', () => {
-  const attackers = [
-    'long-leaper', 'checker', 'checker-king', 'withdrawer', 'thief', 'boxer', 'coordinator', 'chameleon', 'cannon', 'vao',
-  ];
-  const fillers = ['pawn', 'rook', 'long-leaper', 'checker', 'fool', 'withdrawer', 'knight'];
+  const attackers = ALL_PIECES.map((p) => p.id);
+  const fillers = ['pawn', 'rook', 'long-leaper', 'checker', 'fool', 'withdrawer', 'knight', 'grasshopper'];
 
   let seed = 12345;
   const rng = () => {
@@ -138,7 +137,7 @@ describe('a King is in check exactly when it can be captured', () => {
       const mismatches: string[] = [];
       let checks = 0;
 
-      for (let n = 0; n < 4000; n++) {
+      for (let n = 0; n < 12000; n++) {
         const free = [...squares];
         const place = (type: string, owner: PlayerColor) =>
           piece(type, owner, free.splice(Math.floor(rng() * free.length), 1)[0]);

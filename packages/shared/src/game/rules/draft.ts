@@ -317,6 +317,8 @@ export function removePieceFromDraft(
  * free slot in its tier, under its per-type limit, at most one king-replacer —
  * until nothing more fits. Several attempts are made and the one that spends
  * the most points is kept, stopping early if one spends the budget exactly.
+ * A Jester and a Regent are never chosen together: the Jester can't be
+ * captured, so the Regent would never get its Queen powers.
  *
  * @param available pieces that may be drafted (e.g. getAvailablePieces())
  * @param rng random source in [0, 1), injectable for tests
@@ -334,7 +336,13 @@ export function generateRandomDraft(
     let draft = createEmptyDraft();
     // Slot limits bound the loop; the guard is only a safety net.
     for (let guard = 0; guard < 500; guard++) {
-      const options = available.filter((p) => canAddPiece(draft, p, budget, boardSize));
+      const has = (id: string) => draft.selections.some((s) => s.pieceTypeId === id);
+      const options = available.filter(
+        (p) =>
+          canAddPiece(draft, p, budget, boardSize) &&
+          !(p.id === 'jester' && has('regent')) &&
+          !(p.id === 'regent' && has('jester'))
+      );
       if (options.length === 0) break;
       const pick = options[Math.min(options.length - 1, Math.floor(rng() * options.length))];
       draft = addPieceToDraft(draft, pick);

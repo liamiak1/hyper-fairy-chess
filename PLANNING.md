@@ -96,7 +96,7 @@ These pieces are mechanically distinct from the playtested roster and can be add
 | Archbishop | 65 | 65 | Bishop + Knight combined | Capablanca Chess |
 | Chancellor | 80 | 80 | Rook + Knight combined | Capablanca Chess |
 | Nightrider | 50 | 50 | Repeating knight moves in a line (can make multiple L-jumps) | Fairy Chess |
-| Camel | 20 | 20 | (3,1) leap - extended knight variant | Fairy Chess |
+| Camel | 17 | 17 | (3,1) leap - extended knight variant | Fairy Chess |
 | Zebra | 22 | 22 | (3,2) leap - extended knight variant | Fairy Chess |
 | Giraffe | 18 | 18 | (4,1) leap | Fairy Chess |
 | Grasshopper | 20 | 20 | Slides like Queen but must hop over exactly one piece, landing just beyond | Fairy Chess |

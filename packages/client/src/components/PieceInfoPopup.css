@@ -51,6 +51,14 @@
   -webkit-text-stroke: 1px #000;
 }
 
+.piece-info-symbol.red {
+  color: #e74c3c;
+}
+
+.piece-info-symbol.blue {
+  color: #3498db;
+}
+
 .piece-info-title {
   flex: 1;
 }

@@ -147,6 +147,36 @@ function canChameleonThreaten(
 // =============================================================================
 
 /**
+ * Check if one piece attacks a square, by standard or special capture
+ */
+function attacksSquare(board: BoardState, piece: PieceInstance, pos: Position): boolean {
+  const targetKey = positionToString(pos);
+  return (
+    getAttackedSquares(board, piece).some((sq) => positionToString(sq) === targetKey) ||
+    canSpecialCaptureThreaten(board, piece, pos)
+  );
+}
+
+/**
+ * Squares of friendly pieces this piece defends: if an enemy captured there,
+ * this piece could capture back. Kings and uncapturable pieces need no defence.
+ * Empty for a Chameleon, whose captures depend on what the enemy piece is.
+ */
+export function getDefendedSquares(board: BoardState, piece: PieceInstance): Position[] {
+  if (PIECE_BY_ID[piece.typeId]?.captureType === 'chameleon') return [];
+
+  return getAllPieces(board, piece.owner).flatMap((friend) => {
+    const type = PIECE_BY_ID[friend.typeId];
+    if (friend.id === piece.id || !friend.position || !type?.canBeCaptured || type.isRoyal) return [];
+
+    const pieces = board.pieces.filter((p) => p.id !== friend.id);
+    const emptied = { ...board, pieces, positionMap: createPositionMap(pieces) };
+    const afterCapture = boardWithTarget(emptied, piece, friend.position);
+    return afterCapture && attacksSquare(afterCapture, piece, friend.position) ? [friend.position] : [];
+  });
+}
+
+/**
  * Check if a square is attacked by any piece of the given color
  * Includes both standard attacks and special capture mechanics
  */
@@ -155,23 +185,7 @@ export function isSquareAttacked(
   pos: Position,
   byColor: PlayerColor
 ): boolean {
-  const enemyPieces = getAllPieces(board, byColor);
-  const targetKey = positionToString(pos);
-
-  for (const piece of enemyPieces) {
-    // Check standard attacks (displacement captures)
-    const attackedSquares = getAttackedSquares(board, piece);
-    if (attackedSquares.some((sq) => positionToString(sq) === targetKey)) {
-      return true;
-    }
-
-    // Check special capture mechanics (coordinator, boxer, withdrawer, thief, long-leaper)
-    if (canSpecialCaptureThreaten(board, piece, pos)) {
-      return true;
-    }
-  }
-
-  return false;
+  return getAllPieces(board, byColor).some((piece) => attacksSquare(board, piece, pos));
 }
 
 /**
@@ -195,25 +209,7 @@ export function getAttackers(
   targetPos: Position,
   byColor: PlayerColor
 ): PieceInstance[] {
-  const attackers: PieceInstance[] = [];
-  const enemyPieces = getAllPieces(board, byColor);
-  const targetKey = positionToString(targetPos);
-
-  for (const piece of enemyPieces) {
-    // Check standard attacks
-    const attackedSquares = getAttackedSquares(board, piece);
-    if (attackedSquares.some((sq) => positionToString(sq) === targetKey)) {
-      attackers.push(piece);
-      continue;
-    }
-
-    // Check special capture mechanics
-    if (canSpecialCaptureThreaten(board, piece, targetPos)) {
-      attackers.push(piece);
-    }
-  }
-
-  return attackers;
+  return getAllPieces(board, byColor).filter((piece) => attacksSquare(board, piece, targetPos));
 }
 
 // =============================================================================

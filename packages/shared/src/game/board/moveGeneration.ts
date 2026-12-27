@@ -1407,22 +1407,17 @@ function canChameleonCaptureWithSpecial(
       const stepX = dx === 0 ? 0 : dx > 0 ? 1 : -1;
       const stepY = dy === 0 ? 0 : dy > 0 ? 1 : -1;
 
-      // Count pieces between chameleon and enemy
-      let piecesInBetween = 0;
+      // The first piece on the line is the hurdle, and the enemy must be right behind it
+      let hoppedHurdle = false;
       let cursor: Step = { pos: chameleon.position, dx: stepX, dy: stepY };
       while (true) {
         const walked = stepPosition(cursor.pos, cursor.dx, cursor.dy, geometryOf(board));
         const nextPos = walked ? walked.pos : null;
         if (!nextPos) return false;
 
-        // Reached enemy position - check if we hopped exactly one piece
-        if (nextPos.file === enemy.position.file && nextPos.rank === enemy.position.rank) {
-          return piecesInBetween === 1;
-        }
-
-        if (!isSquareEmpty(board, nextPos)) {
-          piecesInBetween++;
-        }
+        if (isAt(enemy.position, nextPos)) return hoppedHurdle;
+        if (hoppedHurdle || isUnjumpable(board, nextPos)) return false;
+        hoppedHurdle = !isSquareEmpty(board, nextPos);
         cursor = walked!;
       }
     }
@@ -1996,6 +1991,9 @@ function getAttackedSquaresOneWay(
         attacked.push(...generateLanceMoves(board, piece));
         break;
 
+      case 'grasshopper':
+        attacked.push(...generateGrasshopperMoves(board, piece));
+        break;
     }
   }
 

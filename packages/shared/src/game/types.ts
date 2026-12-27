@@ -65,6 +65,7 @@ export interface PieceType {
   victoryPoints: number;
   symbol: string; // Unicode or identifier for rendering
   description?: string; // Brief description of piece movement/capture for tooltips
+  origin: string; // The game or chess variant the piece comes from
 
   // Special characteristics
   isRoyal: boolean;        // Can be checkmated (King, Phantom King)

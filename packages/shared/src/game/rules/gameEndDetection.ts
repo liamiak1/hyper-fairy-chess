@@ -8,6 +8,7 @@ import type {
   PlayerColor,
   BoardState,
   Position,
+  PieceInstance,
 } from '../types';
 import { PIECE_BY_ID } from '../pieces/pieceDefinitions';
 import {
@@ -414,6 +415,20 @@ export function calculateVictoryPoints(board: BoardState, color: PlayerColor): n
   }
 
   return totalVP;
+}
+
+/**
+ * The pieces a player has lost, most valuable first, and what they are worth
+ */
+export function getCapturedPieces(
+  board: BoardState,
+  color: PlayerColor
+): { pieces: PieceInstance[]; points: number } {
+  const value = (p: PieceInstance) => PIECE_BY_ID[p.typeId]?.victoryPoints ?? 0;
+  const pieces = board.pieces
+    .filter((p) => p.owner === color && !p.position)
+    .sort((a, b) => value(b) - value(a));
+  return { pieces, points: pieces.reduce((sum, p) => sum + value(p), 0) };
 }
 
 /**

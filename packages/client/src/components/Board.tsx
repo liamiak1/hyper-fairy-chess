@@ -29,6 +29,7 @@ interface BoardProps {
   flipped?: boolean;
   isViewingEnemy?: boolean; // True when viewing enemy piece moves (not executable)
   threatSquares?: Position[]; // Empty squares the viewed Cannon/Vao could capture on
+  defendedSquares?: Position[]; // Friendly pieces the selected piece defends
   checkmatedKings?: Position[]; // Squares of checkmated kings, shown in red
 }
 
@@ -51,6 +52,7 @@ export function Board({
   flipped = false,
   isViewingEnemy = false,
   threatSquares = [],
+  defendedSquares = [],
   checkmatedKings = [],
 }: BoardProps) {
   // The 3-player board is three sections folded together at the centre; it is
@@ -71,6 +73,7 @@ export function Board({
         onPieceRightClick={onPieceRightClick}
         isViewingEnemy={isViewingEnemy}
         threatSquares={threatSquares}
+        defendedSquares={defendedSquares}
         checkmatedKings={checkmatedKings}
       />
     );
@@ -96,6 +99,7 @@ export function Board({
   const validMoveSet = new Set(validMoves.map(positionToString));
 
   const threatSet = new Set(threatSquares.map(positionToString));
+  const defendedSet = new Set(defendedSquares.map(positionToString));
   const checkmatedSet = new Set(checkmatedKings.map(positionToString));
 
   // Get selected piece's owner for determining swap vs capture
@@ -154,6 +158,7 @@ export function Board({
             const isValidPlacement = validPlacementSet.has(posKey);
             const isSpecialCaptureTarget = specialCaptureSet.has(posKey);
             const isThreat = threatSet.has(posKey);
+            const isDefended = defendedSet.has(posKey);
             const isCheckmated = checkmatedSet.has(posKey);
 
             // Determine if this is a capturable piece (valid move target with enemy piece)
@@ -164,7 +169,7 @@ export function Board({
             return (
               <div
                 key={posKey}
-                className={`square ${isLightSquare(fileIndex, rank) ? 'light' : 'dark'} ${isSelected ? 'selected' : ''} ${isValidMove ? 'valid-move' : ''} ${isLastMoveSquare ? 'last-move' : ''} ${isValidPlacement ? 'valid-placement' : ''} ${isCapture ? 'capturable' : ''} ${isSwap ? 'swap-target' : ''} ${isSpecialCaptureTarget ? 'special-capture-target' : ''} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''} ${isThreat ? 'threatened' : ''} ${isCheckmated ? 'checkmated' : ''}`}
+                className={`square ${isLightSquare(fileIndex, rank) ? 'light' : 'dark'} ${isSelected ? 'selected' : ''} ${isValidMove ? 'valid-move' : ''} ${isLastMoveSquare ? 'last-move' : ''} ${isValidPlacement ? 'valid-placement' : ''} ${isCapture ? 'capturable' : ''} ${isSwap ? 'swap-target' : ''} ${isSpecialCaptureTarget ? 'special-capture-target' : ''} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''} ${isThreat ? 'threatened' : ''} ${isDefended && !isSwap ? 'defended' : ''} ${isCheckmated ? 'checkmated' : ''}`}
                 onClick={() => onSquareClick(position)}
                 onMouseEnter={() => isValidMove && onSquareHover?.(position)}
                 onMouseLeave={() => isValidMove && onSquareHover?.(null)}
