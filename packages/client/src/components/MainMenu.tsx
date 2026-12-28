@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from './AuthModal';
+import { MenuDemoGame } from './MenuDemoGame';
 import { PieceStats } from './PieceStats';
 import './MainMenu.css';
 
@@ -100,6 +101,8 @@ export function MainMenu({ onLocalPlay, onAIPlay, on4PlayerPlay, on3PlayerPlay, 
           </button>
         </div>
       </div>
+
+      <MenuDemoGame />
 
       {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
       {showPieceStats && <PieceStats onClose={() => setShowPieceStats(false)} />}

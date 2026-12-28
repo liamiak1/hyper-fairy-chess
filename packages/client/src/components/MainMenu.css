@@ -179,3 +179,25 @@
   position: relative;
   z-index: 1;
 }
+
+/* AI vs AI game beside the menu */
+.menu-demo {
+  display: none;
+  position: relative;
+  z-index: 1;
+}
+
+.menu-demo .square {
+  cursor: default;
+}
+
+@media (min-width: 1000px) {
+  .main-menu {
+    gap: 64px;
+  }
+
+  .menu-demo {
+    display: block;
+    flex: 0 1 560px;
+  }
+}
