@@ -24,6 +24,7 @@ import {
 import {
   getAttackedSquares,
   getChameleonCapturePositions,
+  getEnPassantCapture,
   generatePseudoLegalMoves,
 } from '../board/moveGeneration';
 import type { Capture, Jump } from '../board/specialCaptures';
@@ -284,12 +285,9 @@ export function simulateMove(
     const targetIndex = newBoard.pieces.findIndex((p) => p.id === targetPieceId);
     if (targetIndex !== -1) {
       const targetPiece = newBoard.pieces[targetIndex];
-      const pieceType = PIECE_BY_ID[movesAs(board, piece).typeId];
 
-      // Check if this is a swap move (piece has swap-adjacent and target is friendly)
-      const isSwapMove = pieceType?.movement.special.includes('swap-adjacent') &&
-                         targetPiece.owner === piece.owner &&
-                         fromPosition !== null;
+      // The only move onto a friendly piece is a swap
+      const isSwapMove = targetPiece.owner === piece.owner && fromPosition !== null;
 
       if (isSwapMove) {
         // Swap: move the target piece to the moving piece's original position
@@ -348,26 +346,9 @@ export function filterLegalMoves(
   moves: Position[],
   enPassantTarget: Position | null
 ): Position[] {
-  const pieceType = PIECE_BY_ID[movesAs(board, piece).typeId];
-
   return moves.filter((move) => {
-    // For en passant, the capture position is different from the move position
-    let capturePosition: Position | undefined;
-
-    if (
-      enPassantTarget &&
-      move.file === enPassantTarget.file &&
-      move.rank === enPassantTarget.rank &&
-      pieceType?.movement.special.includes('pawn-capture-diagonal')
-    ) {
-      // En passant: the captured pawn is on the same file but different rank
-      const direction = piece.owner === 'white' ? 1 : -1;
-      capturePosition = {
-        file: enPassantTarget.file,
-        rank: (enPassantTarget.rank - direction) as Rank,
-      };
-    }
-
+    // En passant takes a piece that isn't on the square moved to
+    const capturePosition = getEnPassantCapture(board, piece, move, enPassantTarget) ?? undefined;
     return !wouldBeInCheck(board, piece, move, capturePosition);
   });
 }

@@ -108,6 +108,9 @@ export function canCastle(
   // Both pieces must not have moved
   if (king.hasMoved || rook.hasMoved) return false;
 
+  // Frozen pieces can't move
+  if (king.isFrozen || rook.isFrozen) return false;
+
   // Must be on same rank
   if (king.position.rank !== rook.position.rank) return false;
 

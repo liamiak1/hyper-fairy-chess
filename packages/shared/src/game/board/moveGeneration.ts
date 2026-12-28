@@ -39,6 +39,7 @@ import {
   isUnjumpable,
   leapDestination,
   movesAs,
+  getPieceAt,
 } from './boardUtils';
 import type { Step } from './topology';
 import {
@@ -242,11 +243,19 @@ export function generateSpecialMoves(
         break;
 
       case 'peasant-capture-forward':
-        moves.push(...generatePeasantCaptureMoves(board, piece));
+        moves.push(...generatePeasantCaptureMoves(board, piece, enPassantTarget));
         break;
 
       case 'swap-adjacent':
         moves.push(...generateSwapMoves(board, piece));
+        break;
+
+      case 'swap-king':
+        moves.push(
+          ...generateSwapMoves(board, piece).filter(
+            (pos) => PIECE_BY_ID[getPieceAt(board, pos)!.typeId]?.isRoyal
+          )
+        );
         break;
 
       case 'regent-conditional':
@@ -328,6 +337,33 @@ export function generateSpecialMoves(
 // =============================================================================
 
 /**
+ * Where the piece stands that `piece` would capture en passant by moving to
+ * `to`, or null if that isn't an en passant capture. Pawns do it diagonally and
+ * Peasants straight forward; either may be captured. Only for armies that
+ * advance up or down the board.
+ */
+export function getEnPassantCapture(
+  board: BoardState,
+  actualPiece: PieceInstance,
+  to: Position,
+  enPassantTarget: Position | null
+): Position | null {
+  const piece = movesAs(board, actualPiece);
+  if (!piece.position || !enPassantTarget || !isAt(enPassantTarget, to)) return null;
+  if (getForwardVector(piece.owner, piece.position, geometryOf(board)).dy === 0) return null;
+
+  const special = PIECE_BY_ID[piece.typeId]?.movement.special ?? [];
+  const captureSquares = [
+    ...(special.includes('pawn-capture-diagonal') ? getPawnAttackSquares(board, piece) : []),
+    ...(special.includes('peasant-capture-forward') ? getShogiPawnAttackSquares(board, piece) : []),
+  ];
+  if (!captureSquares.some((pos) => isAt(pos, to))) return null;
+
+  const passed = board.pieces.find((p) => p.id === board.enPassantPieceId);
+  return passed && passed.owner !== piece.owner ? passed.position : null;
+}
+
+/**
  * Generate pawn forward moves (non-capturing)
  */
 function generatePawnForwardMoves(board: BoardState, piece: PieceInstance): Position[] {
@@ -380,8 +416,7 @@ function generatePawnCaptureMoves(
       moves.push(capturePos);
     }
 
-    // En passant - only for vertical pawns (white/black)
-    if (fdy !== 0 && enPassantTarget && capturePos.file === enPassantTarget.file && capturePos.rank === enPassantTarget.rank) {
+    if (getEnPassantCapture(board, piece, capturePos, enPassantTarget)) {
       moves.push(capturePos);
     }
   }
@@ -727,7 +762,11 @@ function generatePeasantDiagonalMoves(board: BoardState, piece: PieceInstance): 
  * Generate peasant capture moves (forward only)
  * Peasants capture straight forward (opposite of pawns)
  */
-function generatePeasantCaptureMoves(board: BoardState, piece: PieceInstance): Position[] {
+function generatePeasantCaptureMoves(
+  board: BoardState,
+  piece: PieceInstance,
+  enPassantTarget: Position | null
+): Position[] {
   if (!piece.position) return [];
 
   const moves: Position[] = [];
@@ -735,7 +774,11 @@ function generatePeasantCaptureMoves(board: BoardState, piece: PieceInstance): P
 
   // Capture forward only
   const capturePos = offsetPosition(piece.position, fdx, fdy, geometryOf(board));
-  if (capturePos && hasCapturableEnemyPiece(board, capturePos, piece.owner)) {
+  if (
+    capturePos &&
+    (hasCapturableEnemyPiece(board, capturePos, piece.owner) ||
+      getEnPassantCapture(board, piece, capturePos, enPassantTarget))
+  ) {
     moves.push(capturePos);
   }
 
@@ -1392,7 +1435,8 @@ function canChameleonCaptureWithSpecial(
       return canReachBySlide(board, chameleon.position, enemy.position, 'all', chameleon.owner);
     }
 
-    case 'swap-adjacent': {
+    case 'swap-adjacent':
+    case 'swap-king': {
       // Can't really "capture" with swap, skip
       return false;
     }

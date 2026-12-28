@@ -138,7 +138,8 @@ export type SpecialMovement =
   | 'grasshopper'          // Must hop over exactly one piece
   | 'cannon-move'          // Slides freely, captures by hopping
   | 'bounce'               // Pontiff: can bounce off edges
-  | 'swap-adjacent'        // Phantom King, Chamberlain
+  | 'swap-adjacent'        // Phantom King: swaps with any adjacent friendly piece
+  | 'swap-king'            // Chamberlain: swaps with its adjacent King (or replacement)
   | 'nightrider'           // Repeating knight moves
   | 'long-leap'            // Long Leaper: jump over enemies to capture (multiple in one line)
   | 'chameleon'            // Chameleon: moves/captures like whatever it's capturing
@@ -160,7 +161,7 @@ export interface PieceInstance {
   owner: PlayerColor;
   position: Position | null; // null if captured
   hasMoved: boolean;       // For castling, pawn double-move
-  isFrozen: boolean;       // Adjacent to enemy freezer
+  isFrozen: boolean;       // Adjacent to an enemy freezer, or to any Herald
 }
 
 // =============================================================================
@@ -180,6 +181,9 @@ export interface BoardState {
 
   // Active (non-eliminated) players; undefined = 2-player ['white','black']
   activePlayers?: PlayerColor[];
+
+  // The piece that just moved two squares and may be captured en passant
+  enPassantPieceId?: string;
 
   // What the last piece to move moved as; Mimics move and capture like this.
   // A pawn that just promoted counts as the pawn. Unset before the first move.

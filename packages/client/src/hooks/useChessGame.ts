@@ -20,7 +20,7 @@ import {
   PIECE_BY_ID,
   getPieceAt,
   movesAs,
-  initializeRoyalTracking,
+  startPlay,
   generateLegalMoves,
   getCastlingDestinations,
   executeMove,
@@ -655,7 +655,7 @@ export function useChessGame(
           positionMap: newBoard.positionMap,
         };
         // Initialize royal tracking when placement completes (for Regent logic)
-        if (placementComplete) board = initializeRoyalTracking(board);
+        if (placementComplete) board = startPlay(board);
         return {
           ...prev,
           board,
@@ -1050,7 +1050,7 @@ export function useChessGame(
           positionMap: newPositionMap,
         };
         if (placementComplete) {
-          newBoard = initializeRoyalTracking(newBoard);
+          newBoard = startPlay(newBoard);
         }
         return {
           ...prev,

@@ -56,7 +56,7 @@ Each piece has both a **Cost** (to draft) and **Victory Points** (for stalemate 
 | Courtesan | 22 | 22 | Moves 1 diagonally; leaps (2,2) |
 | Thief | 29 | 29 | Leaps (2,2) or (3,3); moves diagonally to capture |
 | Knight | 31 | 31 | Standard L-shape (2,1) leap |
-| Herald | 0 | 32 | Moves like Knight; **freezes adjacent enemies** |
+| Herald | 0 | 32 | Moves 2 squares orthogonally; **freezes all adjacent pieces**, friendly ones included |
 | Bishop | 34 | 34 | Diagonal slider |
 | Pontiff | 47 | 47 | Diagonal slider; can bounce off board edges |
 | Rook | 50 | 50 | Orthogonal slider |
@@ -298,7 +298,7 @@ Point values will need iterative tuning. Initial approach:
 - **Withdrawers** capture by moving directly away from an adjacent enemy piece
 
 ### Freezing Mechanics
-- **Immobilizers, Inquisitors, Heralds** freeze adjacent enemy pieces
+- **Immobilizers, Inquisitors** freeze adjacent enemy pieces; **Heralds** freeze adjacent friendly pieces too
 - Freezing the enemy King does NOT cause stalemate if they have other legal moves
 - **Jesters** cannot be frozen
 - **Chamberlains** and Kings can swap to escape immobilization (if Chamberlain can move)

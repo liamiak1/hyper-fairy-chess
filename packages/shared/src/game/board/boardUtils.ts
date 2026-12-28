@@ -359,6 +359,7 @@ export function cloneBoardState(board: BoardState): BoardState {
     activePlayers: board.activePlayers ? [...board.activePlayers] : undefined,
     boardSize: board.boardSize,
     lastMovedTypeId: board.lastMovedTypeId,
+    enPassantPieceId: board.enPassantPieceId,
   };
 }
 

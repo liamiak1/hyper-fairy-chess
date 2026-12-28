@@ -7,9 +7,17 @@
  * - Chameleon: Can freeze freezers that are adjacent to it (acts like what it captures)
  */
 
-import type { BoardState, PieceInstance, PlayerColor } from '../types';
+import type { BoardState, PieceInstance, PlayerColor, Position } from '../types';
 import { PIECE_BY_ID } from '../pieces/pieceDefinitions';
-import { areAdjacent, createPositionMap } from '../board/boardUtils';
+import {
+  ALL_DIRECTIONS,
+  areAdjacent,
+  createPositionMap,
+  geometryOf,
+  initializeRoyalTracking,
+  offsetPosition,
+  withCentreAlternate,
+} from '../board/boardUtils';
 
 // =============================================================================
 // Freeze Calculation
@@ -37,18 +45,31 @@ function isChameleon(piece: PieceInstance): boolean {
   return piece.typeId === 'chameleon';
 }
 
+/** Adjacent on this board; the 3-player one folds, so file and rank aren't enough. */
+function areNeighbours(board: BoardState, a: Position, b: Position): boolean {
+  if (board.boardSize !== '3player') return areAdjacent(a, b);
+  return [board, withCentreAlternate(board) ?? board].some((view) =>
+    ALL_DIRECTIONS.some(({ dx, dy }) => {
+      const pos = offsetPosition(a, dx, dy, geometryOf(view));
+      return pos?.file === b.file && pos.rank === b.rank;
+    })
+  );
+}
+
 /**
  * Determine if piece A freezes piece B based on the rules:
  * - Herald freezes all adjacent pieces (friendly and enemy)
  * - Other freezers (Immobilizer, Inquisitor) freeze only adjacent enemies
  * - Chameleon freezes adjacent enemy freezers
  */
-function doesFreeze(freezer: PieceInstance, target: PieceInstance): boolean {
+function doesFreeze(board: BoardState, freezer: PieceInstance, target: PieceInstance): boolean {
   // Both must be on the board
   if (!freezer.position || !target.position) return false;
 
+  if (!isFreezer(freezer) && !isChameleon(freezer)) return false;
+
   // Must be adjacent
-  if (!areAdjacent(freezer.position, target.position)) return false;
+  if (!areNeighbours(board, freezer.position, target.position)) return false;
 
   // Can't freeze yourself
   if (freezer.id === target.id) return false;
@@ -79,6 +100,7 @@ function doesFreeze(freezer: PieceInstance, target: PieceInstance): boolean {
  * Calculate frozen state for a single piece
  */
 function calculateFrozenState(
+  board: BoardState,
   piece: PieceInstance,
   allPieces: PieceInstance[]
 ): boolean {
@@ -86,7 +108,7 @@ function calculateFrozenState(
 
   // Check if any piece on the board freezes this piece
   for (const other of allPieces) {
-    if (doesFreeze(other, piece)) {
+    if (doesFreeze(board, other, piece)) {
       return true;
     }
   }
@@ -107,7 +129,7 @@ export function updateFrozenStates(board: BoardState): BoardState {
       return { ...piece, isFrozen: false };
     }
 
-    const isFrozen = calculateFrozenState(piece, piecesOnBoard);
+    const isFrozen = calculateFrozenState(board, piece, piecesOnBoard);
 
     // Only create a new object if the frozen state changed
     if (piece.isFrozen !== isFrozen) {
@@ -129,6 +151,11 @@ export function updateFrozenStates(board: BoardState): BoardState {
     pieces: updatedPieces,
     positionMap: createPositionMap(updatedPieces),
   };
+}
+
+/** Call once every piece is placed: whatever starts beside a freezer starts frozen. */
+export function startPlay(board: BoardState): BoardState {
+  return updateFrozenStates(initializeRoyalTracking(board));
 }
 
 // =============================================================================

@@ -9,6 +9,7 @@ import type {
   PieceInstance,
   Move,
   PlayerColor,
+  SpecialMovement,
   File,
   Rank,
 } from '../types';
@@ -21,6 +22,7 @@ import {
   getPieceById,
   getOpponentColor,
   fileToIndex,
+  indexToFile,
   hashPosition,
   lastMovedAfter,
   movesAs,
@@ -35,6 +37,7 @@ import {
   getThiefCapture,
   getWithdrawerCapture,
 } from '../board/specialCaptures';
+import { getEnPassantCapture } from '../board/moveGeneration';
 import { isCastlingMove } from './castling';
 import { isInCheck } from './checkDetection';
 import { isPromotionMove } from './promotion';
@@ -242,14 +245,19 @@ export function executeMove(gameState: GameState, move: Move): GameState {
   let enPassantTarget: Position | null = null;
   const pieceType = PIECE_BY_ID[piece.typeId];
 
-  if (movedType?.movement.special.includes('pawn-forward')) {
+  // A Pawn's or Peasant's double move leaves it open to capture on the square between
+  const doubleMovers: SpecialMovement[] = ['pawn-forward', 'peasant-diagonal'];
+  if (doubleMovers.some((special) => movedType?.movement.special.includes(special))) {
+    const dx = fileToIndex(move.to.file) - fileToIndex(move.from.file);
     const dy = move.to.rank - move.from.rank;
-    if (Math.abs(dy) === 2) {
-      // Pawn double-moved, set en passant target
-      const epRank = (move.from.rank + (dy > 0 ? 1 : -1)) as Rank;
-      enPassantTarget = { file: move.to.file, rank: epRank };
+    if (Math.abs(dy) === 2 && (dx === 0 || Math.abs(dx) === 2)) {
+      enPassantTarget = {
+        file: indexToFile(fileToIndex(move.from.file) + dx / 2)!,
+        rank: (move.from.rank + dy / 2) as Rank,
+      };
     }
   }
+  boardWithFrozen.enPassantPieceId = enPassantTarget ? piece.id : undefined;
 
   // Switch turn — supports both 2-player and 3-/4-player
   let nextTurn: PlayerColor;
@@ -348,22 +356,8 @@ export function prepareMoveFromPositions(
   }
 
   // Check for en passant
-  let isEnPassant = false;
-  let capturePosition: Position | undefined;
-
-  if (
-    gameState.enPassantTarget &&
-    movedType.movement.special.includes('pawn-capture-diagonal') &&
-    to.file === gameState.enPassantTarget.file &&
-    to.rank === gameState.enPassantTarget.rank
-  ) {
-    isEnPassant = true;
-    const direction = piece.owner === 'white' ? 1 : -1;
-    capturePosition = {
-      file: to.file,
-      rank: (to.rank - direction) as Rank,
-    };
-  }
+  const capturePosition =
+    getEnPassantCapture(gameState.board, piece, to, gameState.enPassantTarget) ?? undefined;
 
   // Check for promotion
   const isPawnPromotion = isPromotionMove(piece, pieceType, to, geometryOf(gameState.board));
@@ -372,7 +366,7 @@ export function prepareMoveFromPositions(
   let isSwap = false;
   let swapPieceId: string | undefined;
 
-  if (movedType.movement.special.includes('swap-adjacent')) {
+  if (movedType.movement.special.some((s) => s === 'swap-adjacent' || s === 'swap-king')) {
     const targetPiece = getPieceAt(gameState.board, to);
     if (targetPiece && targetPiece.owner === piece.owner) {
       isSwap = true;
@@ -421,7 +415,7 @@ export function prepareMoveFromPositions(
   }
 
   return createMove(gameState.board, piece, from, to, {
-    isEnPassant,
+    isEnPassant: capturePosition !== undefined,
     capturePosition,
     isPromotion: isPawnPromotion,
     promotionPieceType: isPawnPromotion ? promotionPieceType : undefined,

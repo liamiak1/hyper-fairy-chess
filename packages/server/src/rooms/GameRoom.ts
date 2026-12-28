@@ -47,7 +47,7 @@ import {
   createBoardState,
   getPieceAt,
   hashPosition,
-  initializeRoyalTracking,
+  startPlay,
 } from '@hyper-fairy-chess/shared';
 import {
   generateLegalMoves,
@@ -1111,7 +1111,7 @@ export class GameRoom {
 
       // Initialize royal tracking for Regent logic (must be done before play starts)
       // This tracks whether each player started with multiple royalty-tier pieces
-      this.gameState.board = initializeRoyalTracking(this.gameState.board);
+      this.gameState.board = startPlay(this.gameState.board);
 
       // Record the initial position for threefold repetition detection
       const initialHash = hashPosition(

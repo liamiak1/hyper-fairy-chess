@@ -10,7 +10,7 @@ import {
   generateRandomDraft,
   getAvailablePieces,
   getGameResult,
-  initializeRoyalTracking,
+  startPlay,
   isInCheck,
   planAutoPlacement,
   prepareMoveFromPositions,
@@ -31,7 +31,7 @@ function randomPosition(rng: () => number): GameState {
     });
     board = planAutoPlacement(board, createPiecesFromDraft(draft, color), color, '8x8', rng).board;
   }
-  return { ...state, board: initializeRoyalTracking(board), phase: 'play', currentTurn: 'white' };
+  return { ...state, board: startPlay(board), phase: 'play', currentTurn: 'white' };
 }
 
 /** Two random armies, randomly placed, with White to move and nobody in check */

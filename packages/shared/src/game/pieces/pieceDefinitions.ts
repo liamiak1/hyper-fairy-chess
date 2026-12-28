@@ -50,7 +50,7 @@ export const PAWN: PieceType = {
   cost: 10,
   victoryPoints: 10,
   symbol: '♟',
-  description: 'Moves forward one square (two from start). Captures diagonally forward.',
+  description: 'Moves forward one square, or two on its first move. Captures diagonally forward, including en passant.',
   origin: 'Orthodox chess',
   isRoyal: false,
   isMandatory: false,
@@ -96,7 +96,7 @@ export const PEASANT: PieceType = {
   cost: 13,
   victoryPoints: 13,
   symbol: '⚒',
-  description: 'Moves diagonally forward one square. Captures by moving straight forward.',
+  description: 'Moves diagonally forward one square, or two on its first move. Captures straight forward, including en passant.',
   origin: 'Fairy chess problems, as the Berolina Pawn',
   isRoyal: false,
   isMandatory: false,
@@ -750,7 +750,7 @@ export const CHAMBERLAIN: PieceType = {
   movement: {
     slides: [],
     leaps: [{ dx: 2, dy: 0, symmetric: true }], // Dabbaba leap
-    special: ['swap-adjacent'], // Can swap with adjacent King
+    special: ['swap-king'], // Can swap with adjacent King
   },
   captureType: 'standard',
 };
@@ -834,7 +834,7 @@ export const HERALD: PieceType = {
   cost: 32,
   victoryPoints: 32,
   symbol: '⚑',
-  description: 'Moves 2 squares orthogonally (blockable). Cannot capture but freezes ALL adjacent pieces.',
+  description: 'Moves 2 squares orthogonally (blockable). Cannot capture but freezes ALL adjacent pieces, friendly ones included.',
   origin: 'Fairy Chess (the board game)',
   isRoyal: false,
   isMandatory: false,
