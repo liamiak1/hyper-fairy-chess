@@ -24,6 +24,7 @@
 .tp-square.dark  { fill: #7d6a55; }
 .tp-square:hover { filter: brightness(1.12); }
 .tp-square.last-move { fill: #8a8b5a; }
+.tp-square.in-check { fill: #c4574b; }
 .tp-square.checkmated { fill: #5c0f0f; }
 .tp-square.selected  { fill: #6f9dd6; }
 
@@ -66,7 +67,7 @@
 }
 
 .tp-piece.white { fill: #fdfdfd; stroke: #000; stroke-width: 0.6; }
-.tp-piece.black { fill: #1d2330; stroke: #cbd3e1; stroke-width: 0.4; }
+.tp-piece.black { fill: #14181f; stroke: #000; stroke-width: 0.4; }
 .tp-piece.red   { fill: #e2483a; stroke: #2a0d0a; stroke-width: 0.5; }
 .tp-piece.checkmated { fill: #ff3b30; stroke: #ff3b30; stroke-width: 0.3; }
 .tp-piece.frozen { opacity: 0.5; }

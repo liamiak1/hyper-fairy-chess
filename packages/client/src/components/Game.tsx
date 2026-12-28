@@ -6,7 +6,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useChessGame } from '../hooks/useChessGame';
 import type { GameMode } from '../hooks/useChessGame';
 import type { Position, PlayerColor, PieceType } from '@hyper-fairy-chess/shared';
-import { PIECE_BY_ID, getCheckmatedKingSquares, getCaptureSquares, getDefendedSquares } from '@hyper-fairy-chess/shared';
+import { PIECE_BY_ID, getCheckedKingSquares, getCheckmatedKingSquares, getCaptureSquares, getDefendedSquares } from '@hyper-fairy-chess/shared';
 import { Board } from './Board';
 import { BoardSides } from './CapturedPieces';
 import { GameInfo } from './GameInfo';
@@ -111,6 +111,10 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
     isAIThinking,
   } = useChessGame(mode, aiColor, playerColors);
 
+  const checkedKings = useMemo(
+    () => (isPlacementPhase ? [] : getCheckedKingSquares(gameState)),
+    [gameState, isPlacementPhase]
+  );
   const checkmatedKings = useMemo(
     () => (isPlacementPhase ? [] : getCheckmatedKingSquares(gameState)),
     [gameState, isPlacementPhase]
@@ -219,6 +223,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
             threatSquares={threatSquares}
             defendedSquares={defendedSquares}
             checkmatedKings={checkmatedKings}
+            checkedKings={checkedKings}
           />
         </div>
 

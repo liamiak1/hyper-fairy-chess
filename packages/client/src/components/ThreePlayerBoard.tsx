@@ -41,6 +41,7 @@ interface ThreePlayerBoardProps {
   threatSquares?: Position[];
   defendedSquares?: Position[];
   checkmatedKings?: Position[];
+  checkedKings?: Position[];
 }
 
 const SECTION_LABEL: Record<PlayerColor, string> = {
@@ -99,6 +100,7 @@ export function ThreePlayerBoard({
   threatSquares = [],
   defendedSquares = [],
   checkmatedKings = [],
+  checkedKings = [],
 }: ThreePlayerBoardProps) {
   const pieceMap = new Map<string, PieceInstance>();
   for (const piece of pieces) {
@@ -110,6 +112,7 @@ export function ThreePlayerBoard({
   const threatSet = new Set(threatSquares.map(positionToString));
   const defendedSet = new Set(defendedSquares.map(positionToString));
   const checkmatedSet = new Set(checkmatedKings.map(positionToString));
+  const checkedSet = new Set(checkedKings.map(positionToString));
   const selectedKey = selectedSquare ? positionToString(selectedSquare) : null;
   const selectedPieceOwner = selectedKey ? pieceMap.get(selectedKey)?.owner : undefined;
 
@@ -140,6 +143,7 @@ export function ThreePlayerBoard({
       isThreat: threatSet.has(cell.key),
       isDefended: defendedSet.has(cell.key),
       isCheckmated: checkmatedSet.has(cell.key),
+      isChecked: checkedSet.has(cell.key),
     };
   });
 
@@ -148,14 +152,14 @@ export function ThreePlayerBoard({
       <svg className="tp-svg" viewBox="-112 -102 224 204" role="img" aria-label="Three-player board">
         {/* Squares: fill colour and all the mouse handling */}
         <g>
-          {cells.map(({ cell, piece, pieceType, isValidMove, isSelected, isLastMove, isCheckmated }) => (
+          {cells.map(({ cell, piece, pieceType, isValidMove, isSelected, isLastMove, isCheckmated, isChecked }) => (
             <polygon
               key={cell.key}
               points={cell.pointsAttr}
               className={[
                 'tp-square',
                 (cell.local + cell.rank) % 2 === 1 ? 'light' : 'dark',
-                isSelected ? 'selected' : isCheckmated ? 'checkmated' : isLastMove ? 'last-move' : '',
+                isSelected ? 'selected' : isCheckmated ? 'checkmated' : isChecked ? 'in-check' : isLastMove ? 'last-move' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}

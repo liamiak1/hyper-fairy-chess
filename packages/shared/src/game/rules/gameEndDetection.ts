@@ -320,6 +320,14 @@ export function getCheckmatedKingSquares(gameState: GameState): Position[] {
   return mated.flatMap((color) => getKing(board, color)?.position ?? []);
 }
 
+/** Squares of every king in check but not checkmated. */
+export function getCheckedKingSquares(gameState: GameState): Position[] {
+  const { board, currentTurn } = gameState;
+  return getActivePlayers(board)
+    .filter((color) => isInCheck(board, color) && !(color === currentTurn && isCheckmate(gameState)))
+    .flatMap((color) => getKing(board, color)?.position ?? []);
+}
+
 /**
  * Check if the current position is stalemate
  */

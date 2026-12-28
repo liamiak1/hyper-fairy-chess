@@ -31,6 +31,7 @@ interface BoardProps {
   threatSquares?: Position[]; // Empty squares the selected piece could capture on, if that isn't simply where it moves
   defendedSquares?: Position[]; // Friendly pieces the selected piece defends
   checkmatedKings?: Position[]; // Squares of checkmated kings, shown in red
+  checkedKings?: Position[]; // Squares of kings in check, given a red glow
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'] as const;
@@ -54,6 +55,7 @@ export function Board({
   threatSquares = [],
   defendedSquares = [],
   checkmatedKings = [],
+  checkedKings = [],
 }: BoardProps) {
   // The 3-player board is three sections folded together at the centre; it is
   // not a rectangle and gets its own renderer.
@@ -75,6 +77,7 @@ export function Board({
         threatSquares={threatSquares}
         defendedSquares={defendedSquares}
         checkmatedKings={checkmatedKings}
+        checkedKings={checkedKings}
       />
     );
   }
@@ -101,6 +104,7 @@ export function Board({
   const threatSet = new Set(threatSquares.map(positionToString));
   const defendedSet = new Set(defendedSquares.map(positionToString));
   const checkmatedSet = new Set(checkmatedKings.map(positionToString));
+  const checkedSet = new Set(checkedKings.map(positionToString));
 
   // Get selected piece's owner for determining swap vs capture
   const selectedPiece = selectedSquare ? pieceMap.get(positionToString(selectedSquare)) : null;
@@ -169,7 +173,7 @@ export function Board({
             return (
               <div
                 key={posKey}
-                className={`square ${isLightSquare(fileIndex, rank) ? 'light' : 'dark'} ${isSelected ? 'selected' : ''} ${isValidMove ? 'valid-move' : ''} ${isLastMoveSquare ? 'last-move' : ''} ${isValidPlacement ? 'valid-placement' : ''} ${isCapture ? 'capturable' : ''} ${isSwap ? 'swap-target' : ''} ${isSpecialCaptureTarget ? 'special-capture-target' : ''} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''} ${isThreat ? 'threatened' : ''} ${isDefended && !isSwap ? 'defended' : ''} ${isCheckmated ? 'checkmated' : ''}`}
+                className={`square ${isLightSquare(fileIndex, rank) ? 'light' : 'dark'} ${isSelected ? 'selected' : ''} ${isValidMove ? 'valid-move' : ''} ${isLastMoveSquare ? 'last-move' : ''} ${isValidPlacement ? 'valid-placement' : ''} ${isCapture ? 'capturable' : ''} ${isSwap ? 'swap-target' : ''} ${isSpecialCaptureTarget ? 'special-capture-target' : ''} ${isViewingEnemy && isValidMove ? 'viewing-enemy' : ''} ${isThreat ? 'threatened' : ''} ${isDefended && !isSwap ? 'defended' : ''} ${isCheckmated ? 'checkmated' : ''} ${checkedSet.has(posKey) ? 'in-check' : ''}`}
                 onClick={() => onSquareClick(position)}
                 onMouseEnter={() => isValidMove && onSquareHover?.(position)}
                 onMouseLeave={() => isValidMove && onSquareHover?.(null)}

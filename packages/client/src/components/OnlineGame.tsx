@@ -31,6 +31,7 @@ import {
   getCheckersCaptures,
   getChameleonCaptures,
   PIECE_BY_ID,
+  getCheckedKingSquares,
   getCheckmatedKingSquares,
   getDefendedSquares,
   getCaptureSquares,
@@ -254,6 +255,13 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
     () =>
       isPlayingPhase && board && state.gameState
         ? getCheckmatedKingSquares({ ...state.gameState, board })
+        : [],
+    [isPlayingPhase, board, state.gameState]
+  );
+  const checkedKings = useMemo(
+    () =>
+      isPlayingPhase && board && state.gameState
+        ? getCheckedKingSquares({ ...state.gameState, board })
         : [],
     [isPlayingPhase, board, state.gameState]
   );
@@ -703,6 +711,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
               threatSquares={threatSquares}
               defendedSquares={defendedSquares}
               checkmatedKings={checkmatedKings}
+              checkedKings={checkedKings}
             />
           </div>
         </BoardSides>

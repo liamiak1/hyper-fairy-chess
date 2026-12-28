@@ -4,7 +4,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { PieceType, PlayerColor } from '@hyper-fairy-chess/shared';
-import { getCheckmatedKingSquares, PIECE_BY_ID } from '@hyper-fairy-chess/shared';
+import { getCheckedKingSquares, getCheckmatedKingSquares, PIECE_BY_ID } from '@hyper-fairy-chess/shared';
 import type { AIMove } from '../ai/minimax';
 import { createDemoGame, isDemoOver, playDemoMove } from '../utils/demoGame';
 import { Board } from './Board';
@@ -67,6 +67,7 @@ export function MenuDemoGame() {
         lastMove={game.moveHistory[game.moveHistory.length - 1]}
         currentTurn={game.currentTurn}
         checkmatedKings={getCheckmatedKingSquares(game)}
+        checkedKings={getCheckedKingSquares(game)}
         onPieceRightClick={(typeId, color, x, y) => setInfo({ pieceType: PIECE_BY_ID[typeId], color, x, y })}
       />
       {info && <PieceInfoPopup {...info} lastMovedTypeId={game.board.lastMovedTypeId} onClose={() => setInfo(null)} />}
