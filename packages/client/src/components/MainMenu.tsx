@@ -46,11 +46,11 @@ export function MainMenu({ onLocalPlay, onAIPlay, on4PlayerPlay, on3PlayerPlay, 
             </span>
           </button>
 
-          <button className="menu-btn ai" onClick={onAIPlay}>
-            <span className="btn-icon">🤖</span>
+          <button className="menu-btn threeplayer" onClick={on3PlayerPlay}>
+            <span className="btn-icon">♞</span>
             <span className="btn-text">
-              <span className="btn-title">vs AI</span>
-              <span className="btn-desc">Play against the computer</span>
+              <span className="btn-title">3-Player (Local)</span>
+              <span className="btn-desc">Hexagonal three-player board</span>
             </span>
           </button>
 
@@ -62,11 +62,11 @@ export function MainMenu({ onLocalPlay, onAIPlay, on4PlayerPlay, on3PlayerPlay, 
             </span>
           </button>
 
-          <button className="menu-btn threeplayer" onClick={on3PlayerPlay}>
-            <span className="btn-icon">⚄</span>
+          <button className="menu-btn ai" onClick={onAIPlay}>
+            <span className="btn-icon">🤖</span>
             <span className="btn-text">
-              <span className="btn-title">3-Player (Local)</span>
-              <span className="btn-desc">Hexagonal three-player board</span>
+              <span className="btn-title">vs AI</span>
+              <span className="btn-desc">Play against the computer</span>
             </span>
           </button>
 
