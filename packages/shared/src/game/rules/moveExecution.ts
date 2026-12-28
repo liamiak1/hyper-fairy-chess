@@ -22,6 +22,8 @@ import {
   getOpponentColor,
   fileToIndex,
   hashPosition,
+  lastMovedAfter,
+  movesAs,
   geometryOf,
 } from '../board/boardUtils';
 import {
@@ -157,6 +159,10 @@ export function executeMove(gameState: GameState, move: Move): GameState {
     throw new Error(`Piece not found: ${move.pieceId}`);
   }
 
+  // A Mimic moves as whatever moved before it
+  const movedType = PIECE_BY_ID[movesAs(gameState.board, piece).typeId];
+  newBoard.lastMovedTypeId = lastMovedAfter(gameState.board, piece);
+
   // Handle capture
   if (move.capturedPieceId) {
     const capturedIndex = newBoard.pieces.findIndex((p) => p.id === move.capturedPieceId);
@@ -236,7 +242,7 @@ export function executeMove(gameState: GameState, move: Move): GameState {
   let enPassantTarget: Position | null = null;
   const pieceType = PIECE_BY_ID[piece.typeId];
 
-  if (pieceType?.movement.special.includes('pawn-forward')) {
+  if (movedType?.movement.special.includes('pawn-forward')) {
     const dy = move.to.rank - move.from.rank;
     if (Math.abs(dy) === 2) {
       // Pawn double-moved, set en passant target
@@ -325,7 +331,8 @@ export function prepareMoveFromPositions(
   if (!piece.position) return null;
 
   const pieceType = PIECE_BY_ID[piece.typeId];
-  if (!pieceType) return null;
+  const movedType = PIECE_BY_ID[movesAs(gameState.board, piece).typeId];
+  if (!pieceType || !movedType) return null;
 
   // Check for castling
   if (pieceType.isRoyal) {
@@ -346,7 +353,7 @@ export function prepareMoveFromPositions(
 
   if (
     gameState.enPassantTarget &&
-    pieceType.movement.special.includes('pawn-capture-diagonal') &&
+    movedType.movement.special.includes('pawn-capture-diagonal') &&
     to.file === gameState.enPassantTarget.file &&
     to.rank === gameState.enPassantTarget.rank
   ) {
@@ -365,7 +372,7 @@ export function prepareMoveFromPositions(
   let isSwap = false;
   let swapPieceId: string | undefined;
 
-  if (pieceType.movement.special.includes('swap-adjacent')) {
+  if (movedType.movement.special.includes('swap-adjacent')) {
     const targetPiece = getPieceAt(gameState.board, to);
     if (targetPiece && targetPiece.owner === piece.owner) {
       isSwap = true;
@@ -376,37 +383,37 @@ export function prepareMoveFromPositions(
   // Check for special captures (Coordinator, Withdrawer, etc.)
   let additionalCaptures: { pieceId: string; position: Position }[] | undefined;
 
-  if (pieceType.captureType === 'coordinator') {
+  if (movedType.captureType === 'coordinator') {
     const coordCaptures = getCoordinatorCaptures(gameState.board, piece.owner, to);
     if (coordCaptures.length > 0) {
       additionalCaptures = coordCaptures;
     }
-  } else if (pieceType.captureType === 'withdrawal') {
+  } else if (movedType.captureType === 'withdrawal') {
     const withdrawCapture = getWithdrawerCapture(gameState.board, piece.owner, from, to);
     if (withdrawCapture) {
       additionalCaptures = [withdrawCapture];
     }
-  } else if (pieceType.captureType === 'boxer') {
+  } else if (movedType.captureType === 'boxer') {
     const boxerCaptures = getBoxerCaptures(gameState.board, piece.owner, to);
     if (boxerCaptures.length > 0) {
       additionalCaptures = boxerCaptures;
     }
-  } else if (pieceType.captureType === 'thief') {
+  } else if (movedType.captureType === 'thief') {
     const thiefCapture = getThiefCapture(gameState.board, piece.owner, from, to);
     if (thiefCapture) {
       additionalCaptures = [thiefCapture];
     }
-  } else if (pieceType.captureType === 'long-leap') {
+  } else if (movedType.captureType === 'long-leap') {
     const longLeapCaptures = getLongLeaperCaptures(gameState.board, piece.owner, from, to);
     if (longLeapCaptures.length > 0) {
       additionalCaptures = longLeapCaptures;
     }
-  } else if (pieceType.captureType === 'checkers') {
+  } else if (movedType.captureType === 'checkers') {
     const checkersCaptures = getCheckersCaptures(gameState.board, piece, from, to);
     if (checkersCaptures.length > 0) {
       additionalCaptures = checkersCaptures;
     }
-  } else if (pieceType.captureType === 'chameleon') {
+  } else if (movedType.captureType === 'chameleon') {
     const chameleonCaptures = getChameleonCaptures(gameState.board, piece, from, to);
     if (chameleonCaptures && chameleonCaptures.length > 0) {
       additionalCaptures = chameleonCaptures;

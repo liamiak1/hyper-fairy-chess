@@ -984,6 +984,30 @@ export const CHAMELEON: PieceType = {
   captureType: 'chameleon', // Captures like what it captures!
 };
 
+export const MIMIC: PieceType = {
+  id: 'mimic',
+  name: 'Mimic',
+  tier: 'piece',
+  cost: 35,
+  victoryPoints: 35,
+  symbol: '〃',
+  description:
+    "Moves and captures like the last piece that moved, whoever's it was. Can't move until something else has. Doesn't freeze, castle or promote.",
+  origin: 'Original to Hyper Fairy Chess',
+  isRoyal: false,
+  isMandatory: false,
+  canCastle: false,
+  canBeCaptured: true,
+  canFreeze: false,
+  canBeJumpedOver: true,
+  movement: {
+    slides: [],
+    leaps: [],
+    special: [], // Borrowed from the last piece moved: see movesAs()
+  },
+  captureType: 'standard', // Borrowed too
+};
+
 export const COORDINATOR: PieceType = {
   id: 'coordinator',
   name: 'Coordinator',
@@ -1409,6 +1433,7 @@ export const ALL_PIECES: PieceType[] = [
   DRAGON_HORSE,
   DRAGON,
   CHAMELEON,
+  MIMIC,
   COORDINATOR,
   LONG_LEAPER,
   INQUISITOR,

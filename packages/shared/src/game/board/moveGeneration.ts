@@ -38,6 +38,7 @@ import {
   unionPositions,
   isUnjumpable,
   leapDestination,
+  movesAs,
 } from './boardUtils';
 import type { Step } from './topology';
 import {
@@ -59,9 +60,10 @@ import { positionToString } from '../types';
  */
 export function generatePseudoLegalMoves(
   board: BoardState,
-  piece: PieceInstance,
+  actualPiece: PieceInstance,
   enPassantTarget: Position | null
 ): Position[] {
+  const piece = movesAs(board, actualPiece);
   const moves = generatePseudoLegalMovesOneWay(board, piece, enPassantTarget);
   // 3-player: a diagonal into the centre point can come out on either side.
   const alt = withCentreAlternate(board);
@@ -947,11 +949,11 @@ function generateChameleonMoves(board: BoardState, piece: PieceInstance): Positi
   for (const enemy of enemyPieces) {
     if (!enemy.position) continue;
 
-    const enemyType = PIECE_BY_ID[enemy.typeId];
-    if (!enemyType) continue;
-
     // Can't capture uncapturable pieces
-    if (!enemyType.canBeCaptured) continue;
+    if (!PIECE_BY_ID[enemy.typeId]?.canBeCaptured) continue;
+
+    const enemyType = PIECE_BY_ID[movesAs(board, enemy).typeId];
+    if (!enemyType) continue;
 
     // Skip long-leap and checkers - handled separately above
     if (enemyType.captureType === 'long-leap') continue;
@@ -1877,8 +1879,9 @@ function hopAttacks(
  */
 export function getAttackedSquares(
   board: BoardState,
-  piece: PieceInstance
+  actualPiece: PieceInstance
 ): Position[] {
+  const piece = movesAs(board, actualPiece);
   const attacked = getAttackedSquaresOneWay(board, piece);
   // 3-player: a diagonal into the centre point can come out on either side.
   const alt = withCentreAlternate(board);

@@ -358,7 +358,25 @@ export function cloneBoardState(board: BoardState): BoardState {
       : undefined,
     activePlayers: board.activePlayers ? [...board.activePlayers] : undefined,
     boardSize: board.boardSize,
+    lastMovedTypeId: board.lastMovedTypeId,
   };
+}
+
+/**
+ * The piece as its moves and captures see it: a Mimic becomes the kind of piece
+ * that moved last, and any other piece is itself. In every other way (value,
+ * freezing, promotion, castling) a Mimic is still a Mimic.
+ */
+export function movesAs(board: BoardState, piece: PieceInstance): PieceInstance {
+  return piece.typeId === 'mimic' && board.lastMovedTypeId
+    ? { ...piece, typeId: board.lastMovedTypeId }
+    : piece;
+}
+
+/** The board's `lastMovedTypeId` once `piece` has moved */
+export function lastMovedAfter(board: BoardState, piece: PieceInstance): string | undefined {
+  const { typeId } = movesAs(board, piece);
+  return typeId === 'mimic' ? undefined : typeId;
 }
 
 /**
@@ -799,6 +817,11 @@ export function hashPosition(
     } else {
       parts.push(`${pos}:${piece.typeId}:${piece.owner}`);
     }
+  }
+
+  // What a Mimic can do depends on the last piece moved
+  if (board.lastMovedTypeId && sortedPieces.some((p) => p.typeId === 'mimic')) {
+    parts.push(`mimic:${board.lastMovedTypeId}`);
   }
 
   // Add current turn

@@ -181,6 +181,10 @@ export interface BoardState {
   // Active (non-eliminated) players; undefined = 2-player ['white','black']
   activePlayers?: PlayerColor[];
 
+  // What the last piece to move moved as; Mimics move and capture like this.
+  // A pawn that just promoted counts as the pawn. Unset before the first move.
+  lastMovedTypeId?: string;
+
   // Board size reference for void-square detection
   boardSize?: BoardSize;
 

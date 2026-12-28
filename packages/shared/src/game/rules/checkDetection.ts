@@ -17,6 +17,8 @@ import {
   isPlayerActive,
   isSquareEmpty,
   isVoidSquare,
+  lastMovedAfter,
+  movesAs,
   withCentreAlternate,
 } from '../board/boardUtils';
 import {
@@ -78,9 +80,10 @@ function boardWithTarget(
  */
 function canSpecialCaptureThreaten(
   board: BoardState,
-  piece: PieceInstance,
+  actualPiece: PieceInstance,
   targetPos: Position
 ): boolean {
+  const piece = movesAs(board, actualPiece);
   const captureType = PIECE_BY_ID[piece.typeId]?.captureType;
   if (!captureType || !SPECIAL_CAPTURE_TYPES.has(captureType)) return false;
   if (!piece.position || piece.isFrozen || !isPlayerActive(board, piece.owner)) return false;
@@ -131,8 +134,9 @@ function canChameleonThreaten(
   targetPos: Position
 ): boolean {
   const target = getPieceAt(board, targetPos);
-  const targetType = target ? PIECE_BY_ID[target.typeId] : undefined;
-  if (!target || !targetType || !targetType.canBeCaptured) return false;
+  if (!target || !PIECE_BY_ID[target.typeId]?.canBeCaptured) return false;
+  const targetType = PIECE_BY_ID[movesAs(board, target).typeId];
+  if (!targetType) return false;
 
   const alt = withCentreAlternate(board);
   for (const view of alt ? [board, alt] : [board]) {
@@ -165,7 +169,8 @@ function attacksSquare(board: BoardState, piece: PieceInstance, pos: Position): 
  * Empty for pieces whose moves already show it, and for a Chameleon, whose
  * captures depend on what the enemy piece is.
  */
-export function getCaptureSquares(board: BoardState, piece: PieceInstance): Position[] {
+export function getCaptureSquares(board: BoardState, actualPiece: PieceInstance): Position[] {
+  const piece = movesAs(board, actualPiece);
   const captureType = PIECE_BY_ID[piece.typeId]?.captureType;
   if (captureType === 'chameleon') return [];
 
@@ -196,7 +201,7 @@ export function getCaptureSquares(board: BoardState, piece: PieceInstance): Posi
  * Empty for a Chameleon, whose captures depend on what the enemy piece is.
  */
 export function getDefendedSquares(board: BoardState, piece: PieceInstance): Position[] {
-  if (PIECE_BY_ID[piece.typeId]?.captureType === 'chameleon') return [];
+  if (PIECE_BY_ID[movesAs(board, piece).typeId]?.captureType === 'chameleon') return [];
 
   return getAllPieces(board, piece.owner).flatMap((friend) => {
     const type = PIECE_BY_ID[friend.typeId];
@@ -261,6 +266,7 @@ export function simulateMove(
 ): BoardState {
   // Clone the board
   const newBoard = cloneBoardState(board);
+  newBoard.lastMovedTypeId = lastMovedAfter(board, piece);
 
   // Find the piece in the cloned board
   const pieceIndex = newBoard.pieces.findIndex((p) => p.id === piece.id);
@@ -278,7 +284,7 @@ export function simulateMove(
     const targetIndex = newBoard.pieces.findIndex((p) => p.id === targetPieceId);
     if (targetIndex !== -1) {
       const targetPiece = newBoard.pieces[targetIndex];
-      const pieceType = PIECE_BY_ID[piece.typeId];
+      const pieceType = PIECE_BY_ID[movesAs(board, piece).typeId];
 
       // Check if this is a swap move (piece has swap-adjacent and target is friendly)
       const isSwapMove = pieceType?.movement.special.includes('swap-adjacent') &&
@@ -342,7 +348,7 @@ export function filterLegalMoves(
   moves: Position[],
   enPassantTarget: Position | null
 ): Position[] {
-  const pieceType = PIECE_BY_ID[piece.typeId];
+  const pieceType = PIECE_BY_ID[movesAs(board, piece).typeId];
 
   return moves.filter((move) => {
     // For en passant, the capture position is different from the move position

@@ -19,6 +19,7 @@ import {
   arePositionsEqual,
   PIECE_BY_ID,
   getPieceAt,
+  movesAs,
   initializeRoyalTracking,
   generateLegalMoves,
   getCastlingDestinations,
@@ -257,7 +258,7 @@ export function useChessGame(
   const specialCaptureTargets = useMemo(() => {
     if (!selectedPiece || validMoves.length === 0) return [];
 
-    const pieceType = PIECE_BY_ID[selectedPiece.typeId];
+    const pieceType = PIECE_BY_ID[movesAs(gameState.board, selectedPiece).typeId];
     if (!pieceType) return [];
 
     const targets: SpecialCaptureTarget[] = [];

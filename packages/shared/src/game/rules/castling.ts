@@ -134,7 +134,9 @@ export function canCastle(
     }
   }
 
-  // King cannot pass through or land on attacked squares
+  // King cannot pass through or land on attacked squares.
+  // Castling is a King move, so that is what an enemy Mimic will copy.
+  const afterKingMove = { ...board, lastMovedTypeId: king.typeId };
   const enemyColor = getOpponentColor(king.owner);
 
   // Check each square the king passes through (including destination)
@@ -144,7 +146,7 @@ export function canCastle(
     const checkFile = indexToFile(checkFileIndex);
     if (checkFile) {
       const checkPos: Position = { file: checkFile, rank };
-      if (isSquareAttacked(board, checkPos, enemyColor)) {
+      if (isSquareAttacked(afterKingMove, checkPos, enemyColor)) {
         return false;
       }
     }

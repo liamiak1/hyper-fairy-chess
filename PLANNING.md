@@ -63,6 +63,7 @@ Each piece has both a **Cost** (to draft) and **Victory Points** (for stalemate 
 | Dragon Horse | 56 | 56 | Diagonal slider + 1 square orthogonally |
 | Dragon | 64 | 64 | Orthogonal slider + 1 square diagonally |
 | Chameleon | 67 | 67 | Queen movement; **captures like the piece it captures** |
+| Mimic | 35 | 35 | **Moves and captures like the last piece that moved** (either side's); can't move first, freeze, castle or promote |
 | Coordinator | 69 | 69 | Queen movement; captures pieces on squares sharing rank/file with King |
 | Long Leaper | 78 | 78 | Queen movement; captures by jumping over enemy (checker-style) |
 | Inquisitor | 0 | 80 | Bishop movement; **freezes adjacent enemies** |

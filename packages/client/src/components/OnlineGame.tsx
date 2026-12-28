@@ -14,6 +14,7 @@ interface SpecialCaptureTarget {
 import {
   BOARD_CONFIGS,
   planAutoPlacement,
+  movesAs,
   isSameArmy,
   getPlacementZones,
   getValidPlacementSquares,
@@ -188,7 +189,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
   const specialCaptureTargetsForGame = useMemo((): SpecialCaptureTarget[] => {
     if (!selectedPieceForGame || validMovesForGame.length === 0 || !board) return [];
 
-    const pieceType = PIECE_BY_ID[selectedPieceForGame.typeId];
+    const pieceType = PIECE_BY_ID[movesAs(board, selectedPieceForGame).typeId];
     if (!pieceType) return [];
 
     const targets: SpecialCaptureTarget[] = [];
@@ -483,6 +484,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
             color={pieceInfo.color}
             x={pieceInfo.x}
             y={pieceInfo.y}
+            lastMovedTypeId={board?.lastMovedTypeId}
             onClose={() => setPieceInfo(null)}
           />
         )}
@@ -723,6 +725,7 @@ export function OnlineGame({ onBack }: OnlineGameProps) {
             color={pieceInfo.color}
             x={pieceInfo.x}
             y={pieceInfo.y}
+            lastMovedTypeId={board?.lastMovedTypeId}
             onClose={() => setPieceInfo(null)}
           />
         )}

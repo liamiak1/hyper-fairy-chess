@@ -3,7 +3,7 @@
  */
 
 import type { PieceType, PlayerColor } from '@hyper-fairy-chess/shared';
-import { getPromotionDescription } from '@hyper-fairy-chess/shared';
+import { getPromotionDescription, PIECE_BY_ID } from '@hyper-fairy-chess/shared';
 import './PieceInfoPopup.css';
 
 interface PieceInfoPopupProps {
@@ -11,6 +11,7 @@ interface PieceInfoPopupProps {
   color?: PlayerColor;
   x: number;
   y: number;
+  lastMovedTypeId?: string; // What a Mimic is copying, once the game has started
   onClose: () => void;
 }
 
@@ -19,6 +20,7 @@ export function PieceInfoPopup({
   color,
   x,
   y,
+  lastMovedTypeId,
   onClose,
 }: PieceInfoPopupProps) {
   // Collect traits
@@ -46,11 +48,13 @@ export function PieceInfoPopup({
     traits.push({ label: 'Negative VP', type: 'negative' });
   }
 
+  const mimicking =
+    pieceType.id === 'mimic' && lastMovedTypeId ? PIECE_BY_ID[lastMovedTypeId] : undefined;
   const promotion = getPromotionDescription(pieceType);
 
   // Adjust position to stay on screen
   const adjustedX = Math.min(x, window.innerWidth - 320);
-  const adjustedY = Math.min(y + 10, window.innerHeight - (promotion ? 340 : 240));
+  const adjustedY = Math.min(y + 10, window.innerHeight - (promotion || mimicking ? 340 : 240));
 
   return (
     <>
@@ -99,6 +103,12 @@ export function PieceInfoPopup({
 
         {pieceType.description && (
           <p className="piece-info-description">{pieceType.description}</p>
+        )}
+
+        {mimicking && (
+          <p className="piece-info-description">
+            <strong>Now moving as {mimicking.name}:</strong> {mimicking.description}
+          </p>
         )}
 
         {promotion && (

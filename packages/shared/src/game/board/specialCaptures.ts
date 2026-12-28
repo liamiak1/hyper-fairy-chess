@@ -22,6 +22,7 @@ import {
   getKing,
   getPieceAt,
   hasCapturableEnemyPiece,
+  movesAs,
   hasFriendlyPiece,
   isSquareEmpty,
   stepPosition,
@@ -57,7 +58,7 @@ function captureAt(board: BoardState, pos: Position, owner: PlayerColor): Captur
 
 function captureTypeOf(board: BoardState, capture: Capture): string | undefined {
   const piece = getPieceAt(board, capture.position);
-  return piece ? PIECE_BY_ID[piece.typeId]?.captureType : undefined;
+  return piece ? PIECE_BY_ID[movesAs(board, piece).typeId]?.captureType : undefined;
 }
 
 // =============================================================================
@@ -127,7 +128,7 @@ export function checkersJumps(
 
 /** Directions a Checkers piece may jump in: forwards only, or any for a Checker King. */
 export function checkersDirections(board: BoardState, piece: PieceInstance, from: Position): Direction[] {
-  if (PIECE_BY_ID[piece.typeId]?.movement.special.includes('checkers-king')) {
+  if (PIECE_BY_ID[movesAs(board, piece).typeId]?.movement.special.includes('checkers-king')) {
     return getDirectionVectors('diagonal');
   }
   const { dx, dy } = getForwardVector(piece.owner, from, geometryOf(board));

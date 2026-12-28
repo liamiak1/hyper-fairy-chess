@@ -274,6 +274,7 @@ export function Game({ mode = 'draft', aiColor, playerColors }: GameProps) {
           color={pieceInfo.color}
           x={pieceInfo.x}
           y={pieceInfo.y}
+          lastMovedTypeId={gameState.board.lastMovedTypeId}
           onClose={() => setPieceInfo(null)}
         />
       )}

@@ -50,7 +50,7 @@ function movesOf(b: BoardState, p: PieceInstance): string[] {
 // =============================================================================
 
 describe('every piece works on the 3-player board', () => {
-  it('gives all 57 piece types at least one move from the middle of the board', () => {
+  it('gives every piece type at least one move from the middle of the board', () => {
     // The old 3-player engine left 34 of these completely immobile.
     const immobile: string[] = [];
 
@@ -66,6 +66,8 @@ describe('every piece works on the 3-player board', () => {
         piece('king', 'white', 'a1'),
         piece('king', 'black', 'i1'),
       ]);
+
+      b.lastMovedTypeId = 'knight'; // something for the Mimic to copy
 
       if (generatePseudoLegalMoves(b, subject, null).length === 0) {
         immobile.push(`${type.name} (${type.id})`);
